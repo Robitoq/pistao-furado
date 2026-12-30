@@ -1,5 +1,6 @@
 package com.ferrovelho.game
 
+import androidx.compose.ui.graphics.asImageBitmap
 import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.BitmapFactory
@@ -45,7 +46,7 @@ import kotlin.random.Random
 // ------------------------------------------------------------ mundo
 
 private const val WORLD = WORLD_END
-const val VIEW_W = 190f
+const val VIEW_W = 160f
 private val YARD_X = listOf(520f, 1450f, 2450f, 3500f, 4450f)
 private const val HOME_X = 260f     // casa do personagem
 private const val MEET_X = 2000f    // encontro de carros
@@ -54,11 +55,11 @@ private val PLACE_X = YARD_X + NEW_PLACES
 
 val CSKIN = listOf(0xFFFFDBB4, 0xFFF1C27D, 0xFFE0AC69, 0xFFC68642, 0xFF8D5524, 0xFF6B4423, 0xFF4A2C17).map { Color(it) }
 val CHAIR = listOf(0xFF1B1B1B, 0xFF4E342E, 0xFF8D6E63, 0xFFE0B04F, 0xFFB71C1C, 0xFF9E9E9E, 0xFFF5F5F5, 0xFF1E88E5).map { Color(it) }
-val CTOP = listOf(0xFF1E88E5, 0xFFE53935, 0xFF43A047, 0xFFFDD835, 0xFF8E24AA, 0xFFFB8C00, 0xFFECEFF1, 0xFF212121, 0xFF00ACC1, 0xFFF06292).map { Color(it) }
-val CBOT = listOf(0xFF283593, 0xFF37474F, 0xFF5D4037, 0xFF212121, 0xFF1565C0, 0xFF6B8E23).map { Color(it) }
-val CSHOE = listOf(0xFF212121, 0xFFFAFAFA, 0xFFB71C1C, 0xFF5D4037).map { Color(it) }
+val CTOP = listOf(0xFF1E88E5, 0xFFE53935, 0xFF43A047, 0xFFFDD835, 0xFF8E24AA, 0xFFFB8C00, 0xFFECEFF1, 0xFF212121, 0xFF00ACC1, 0xFFF06292, 0xFFF06292, 0xFF00897B, 0xFF212121, 0xFF6D4C41, 0xFF283593).map { Color(it) }
+val CBOT = listOf(0xFF283593, 0xFF37474F, 0xFF5D4037, 0xFF212121, 0xFF1565C0, 0xFF6B8E23, 0xFF8D8D8D, 0xFFC2A878, 0xFF7B1F2B, 0xFFECEFF1).map { Color(it) }
+val CSHOE = listOf(0xFF212121, 0xFFFAFAFA, 0xFFB71C1C, 0xFF5D4037, 0xFF1E88E5, 0xFF43A047, 0xFFFFC233, 0xFF8E24AA).map { Color(it) }
 private val HAIR_STYLES = listOf("Curto", "Longo", "Topete", "Careca", "Rabo", "Boné")
-private val TOP_TYPES = listOf("Camiseta", "Regata", "Jaqueta")
+private val TOP_TYPES = listOf("Camiseta", "Regata", "Jaqueta", "Camisa", "Listrada", "Moletom")
 private val BOT_TYPES = listOf("Calça", "Bermuda", "Saia")
 
 class Look(
@@ -78,7 +79,7 @@ fun loadProfile(p: SharedPreferences): PlayerProfile? {
     val f = p.getBoolean("female", false)
     return PlayerProfile(n, Look(
         f, p.getInt("skin", 1).coerceIn(0, CSKIN.lastIndex), p.getInt("hairStyle", 0).coerceIn(0, HAIR_STYLES.lastIndex),
-        p.getInt("hair", 0).coerceIn(0, CHAIR.lastIndex), p.getInt("topType", 0).coerceIn(0, 2),
+        p.getInt("hair", 0).coerceIn(0, CHAIR.lastIndex), p.getInt("topType", 0).coerceIn(0, TOP_TYPES.lastIndex),
         p.getInt("shirt", 0).coerceIn(0, CTOP.lastIndex), p.getInt("botType", 0).coerceIn(0, 2),
         p.getInt("pants", 0).coerceIn(0, CBOT.lastIndex), p.getInt("shoes", 0).coerceIn(0, CSHOE.lastIndex),
         p.getBoolean("glasses", false),
@@ -296,86 +297,137 @@ fun DrawScope.sp(
     if (flip) withTransform({ scale(-1f, 1f, Offset((x0 + x1) / 2f, 0f)) }) { body() } else body()
 }
 
-/** Boneco 12x26 unidades. left/top em px, c = px por unidade. walk 0..1 (andando), ph = fase da animação. */
+/** Boneco em pixel art 28x58 com contorno, luz e sombra. left/top em px, c = px por unidade (corpo 12x26). */
 fun DrawScope.drawChar(l: Look, left: Float, top: Float, c: Float, faceLeft: Boolean, walk: Float, ph: Float) {
-    val skin = CSKIN[l.skin]
-    val hairC = CHAIR[l.hair]
-    val topC = CTOP[l.top]
-    val botC = CBOT[l.bottom]
-    val shoeC = CSHOE[l.shoes]
-    val sw = sin(ph) * walk
-    val bob = if (walk > 0.1f) abs(sin(ph)) * 0.9f else sin(ph * 0.3f) * 0.25f
-    val liftL = max(0f, sw) * 2.2f
-    val liftR = max(0f, -sw) * 2.2f
-    fun r(col: Color, x: Float, y: Float, w: Float, h: Float, b: Float = bob) {
-        val xx = if (faceLeft) 12f - x - w else x
-        drawRect(col, Offset(left + xx * c, top + (y - b) * c), Size(w * c + 0.6f, h * c + 0.6f))
-    }
-    drawOval(Color(0x44000000), Offset(left + 1f * c, top + 24.3f * c), Size(10f * c, 2.2f * c))
+    // quadros: 0..3 andando, 4 parado, 5 respirando
+    val frame = if (walk > 0.1f) ((ph / 1.5708f).toInt() and 3) else if (sin(ph * 0.3f) > 0f) 5 else 4
     val bot = if (!l.female && l.botType == 2) 0 else l.botType
-    // cabelo de trás
-    if (l.hairStyle == 1) r(hairC, 2.2f, 1f, 7.6f, 11f)
-    if (l.hairStyle == 4) r(hairC, 1f, 2.5f, 1.8f, 6f)
-    // pernas
-    val legs = listOf(3.2f to liftL, 6f to liftR)
-    for ((lx, lf) in legs) {
-        when (bot) {
-            0 -> r(botC, lx, 17f, 2.8f, 6f - lf, 0f)
-            1 -> { r(botC, lx, 17f, 2.8f, 3.5f, 0f); r(skin, lx, 20.5f, 2.8f, 2.5f - lf, 0f) }
-            else -> r(skin, lx, 19f, 2.8f, 4f - lf, 0f)
-        }
-        r(shoeC, lx - 0.2f, 23f - lf, 3.2f, 2f, 0f)
+    val key = listOf(l.female, l.skin, l.hairStyle, l.hair, l.topType, l.top, bot, l.bottom, l.shoes, l.glasses, frame)
+    val img = charCache.getOrPut(key) { paintChar(l, bot, frame) }
+    drawOval(Color(0x55000000), Offset(left + c, top + 24.2f * c), Size(10f * c, 2.2f * c))
+    val body: DrawScope.() -> Unit = {
+        drawImage(
+            img, dstOffset = androidx.compose.ui.unit.IntOffset((left - c).toInt(), (top - 2f * c).toInt()),
+            dstSize = androidx.compose.ui.unit.IntSize((14f * c).toInt(), (29f * c).toInt()),
+            filterQuality = androidx.compose.ui.graphics.FilterQuality.None,
+        )
     }
-    if (bot == 2) r(botC, 2.6f, 16.5f, 6.8f, 4f)
-    // braços
-    val sleeve = when (l.topType) { 0 -> 3f; 1 -> 0f; else -> 7f }
-    val aw = if (l.female) 1.5f else 1.8f
-    for ((ax0, off) in listOf(1.2f to sw * 1.6f, 9f to -sw * 1.6f)) {
-        val ax = if (l.female) ax0 + (if (ax0 < 5f) 0.4f else -0.1f) else ax0
-        r(skin, ax, 9.3f + off, aw, 7.5f)
-        if (sleeve > 0f) r(topC, ax, 9.3f + off, aw, sleeve)
+    if (faceLeft) withTransform({ scale(-1f, 1f, Offset(left + 6f * c, 0f)) }) { body() } else body()
+}
+
+private val charCache = HashMap<List<Any>, androidx.compose.ui.graphics.ImageBitmap>()
+
+/** Mistura a cor com preto (k < 0) ou branco (k > 0). */
+private fun tone(col: Int, k: Float): Int {
+    val t = if (k > 0f) 255f else 0f
+    val a = abs(k)
+    fun ch(s: Int) = (((col shr s) and 255) * (1 - a) + t * a).toInt()
+    return (255 shl 24) or (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
+}
+
+private fun paintChar(l: Look, bot: Int, frame: Int): androidx.compose.ui.graphics.ImageBitmap {
+    val w = 28
+    val h = 58
+    val px = IntArray(w * h)
+    fun argb(col: Color) = tone(android.graphics.Color.argb(255, (col.red * 255).toInt(), (col.green * 255).toInt(), (col.blue * 255).toInt()), 0f)
+    val skin = argb(CSKIN[l.skin])
+    val hair = argb(CHAIR[l.hair])
+    val shirt = argb(CTOP[l.top])
+    val pants = argb(CBOT[l.bottom])
+    val shoe = argb(CSHOE[l.shoes])
+    val ink = 0xFF1C1420.toInt()
+    fun r(col: Int, x: Int, y: Int, rw: Int, rh: Int) {
+        for (j in y until y + rh) for (i in x until x + rw) if (i in 0 until w && j in 0 until h) px[j * w + i] = col
+    }
+    // bloco com luz na esquerda, sombra na direita e embaixo
+    fun vol(col: Int, x: Int, y: Int, rw: Int, rh: Int) {
+        r(col, x, y, rw, rh)
+        r(tone(col, 0.22f), x, y, 1, rh)
+        r(tone(col, -0.24f), x + rw - 2, y, 2, rh)
+        r(tone(col, -0.14f), x, y + rh - 1, rw, 1)
+    }
+    val walking = frame < 4
+    val step = if (!walking) 0 else intArrayOf(1, 0, -1, 0)[frame]
+    val up = if (frame == 1 || frame == 3 || frame == 5) 1 else 0   // o tronco sobe 1 pixel
+    fun o(y: Int) = y - up
+    // cabelo de trás
+    if (l.hairStyle == 1) vol(tone(hair, -0.12f), 6, o(9), 16, 22)
+    if (l.hairStyle == 4) { vol(hair, 3, o(11), 5, 14); r(shirt, 5, o(12), 3, 2) }
+    // braço de trás
+    val sleeve = when (l.topType) { 1 -> 0; 2, 3, 5 -> 14; else -> 6 }
+    fun arm(x: Int, dy: Int, back: Boolean) {
+        val s = if (back) tone(skin, -0.18f) else skin
+        vol(s, x, o(23 + dy), 4, 15)
+        if (sleeve > 0) vol(if (back) tone(shirt, -0.18f) else shirt, x, o(23 + dy), 4, sleeve)
+        r(s, x, o(38 + dy), 4, 1)
+    }
+    arm(if (l.female) 6 else 4, -step, true)
+    // pernas e sapatos
+    for ((i, x) in intArrayOf(9, 15).withIndex()) {
+        val lift = if ((step > 0 && i == 0) || (step < 0 && i == 1)) 3 else 0
+        val len = 13 - lift
+        when (bot) {
+            0 -> vol(pants, x, 39, 5, len)
+            1 -> { vol(skin, x, 39, 5, len); vol(pants, x, 39, 5, 7) }
+            else -> vol(skin, x, 41, 4, len - 2)
+        }
+        vol(shoe, x, 52 - lift, 6, 3)
+        r(0xFFE8E4DA.toInt(), x, 55 - lift, 6, 1)   // sola
     }
     // tronco
-    val tx = if (l.female) 3.7f else 3f
-    val tw = if (l.female) 4.6f else 6f
     if (l.female) {
-        r(topC, 3.2f, 9f, 5.6f, 4.2f)      // busto/ombros
-        r(topC, tx, 13.2f, tw, 3.8f)       // cintura fina
-    } else r(topC, tx, 9f, tw, 8f)
-    if (l.topType == 2) { r(Color(0x55000000), 5.8f, 9f, 0.4f, 8f); r(Color(0x33FFFFFF), tx, 9f, tw, 1.2f) }
-    if (bot != 2) r(Color(0xFF212121), tx, 16.3f, tw, 0.8f)
-    r(skin, 5f, 8f, 2f, 1.3f)
-    // cabeça
-    r(skin, 3f, 2f, 6f, 6.2f)
-    r(Color(0xFF212121), 4.5f, 4.7f, 1.1f, 1.4f)
-    r(Color(0xFF212121), 6.9f, 4.7f, 1.1f, 1.4f)
-    if (l.female) {
-        val dk = Color(0xFF212121)
-        r(dk, 4.2f, 4.3f, 1.7f, 0.45f); r(dk, 6.6f, 4.3f, 1.7f, 0.45f)   // cílios
-        r(dk, 3.9f, 4.6f, 0.4f, 0.5f); r(dk, 8.3f, 4.6f, 0.4f, 0.5f)
-        r(hairC, 4.3f, 3.7f, 1.6f, 0.35f); r(hairC, 6.6f, 3.7f, 1.6f, 0.35f) // sobrancelha fina
-        r(Color(0x66FF6F91), 3.5f, 5.9f, 1.3f, 0.9f); r(Color(0x66FF6F91), 7.2f, 5.9f, 1.3f, 0.9f) // blush
-        r(Color(0xFFD81B60), 5.3f, 6.6f, 2.4f, 0.8f)                      // batom
-        r(Color(0xFFFFD54F), 2.7f, 5.8f, 0.6f, 1f); r(Color(0xFFFFD54F), 8.7f, 5.8f, 0.6f, 1f) // brincos
+        vol(shirt, 9, o(22), 11, 9); vol(shirt, 10, o(31), 9, 5); vol(pants, 9, o(36), 11, 4)
     } else {
-        r(Color(0xFF8D4B3B), 5.6f, 6.7f, 1.8f, 0.5f)
+        vol(shirt, 8, o(22), 13, 15); vol(pants, 9, o(37), 11, 3)
     }
+    if (bot == 2) { vol(pants, 8, o(36), 13, 4); vol(pants, 7, o(40), 15, 4) }
+    else { r(ink, 9, o(37), 11, 1); r(0xFFD9B44A.toInt(), 14, o(37), 2, 1) }   // cinto e fivela
+    if (l.topType == 2) {
+        r(0xFFF1EEE6.toInt(), 12, o(22), 5, 13); r(tone(shirt, -0.35f), 11, o(22), 1, 14); r(tone(shirt, -0.35f), 17, o(22), 1, 14)
+    } else if (l.topType == 3) {
+        r(0xFFF1EEE6.toInt(), 11, o(22), 3, 2); r(0xFFF1EEE6.toInt(), 15, o(22), 3, 2)
+        for (k in 0..4) r(0xFFF1EEE6.toInt(), 14, o(25 + k * 2), 1, 1)
+    } else if (l.topType == 4) {
+        for (k in 0..3) r(0xFFF1EEE6.toInt(), 9, o(24 + k * 3), 11, 1)
+    } else if (l.topType == 5) {
+        r(tone(shirt, -0.25f), 10, o(21), 9, 3); r(tone(shirt, -0.2f), 11, o(30), 7, 4); r(0xFFF1EEE6.toInt(), 13, o(24), 1, 4); r(0xFFF1EEE6.toInt(), 16, o(24), 1, 4)
+    } else { r(tone(shirt, -0.3f), 12, o(22), 5, 1); r(tone(shirt, 0.25f), 10, o(25), 3, 2) }
+    r(tone(skin, -0.2f), 12, o(20), 5, 3)   // pescoço
+    arm(if (l.female) 19 else 20, step, false)
+    // cabeça arredondada, orelha e rosto
+    vol(skin, 7, o(6), 15, 14); r(skin, 8, o(5), 13, 1); r(tone(skin, -0.14f), 9, o(20), 11, 1)
+    r(tone(skin, -0.12f), 6, o(12), 2, 4)
+    for (x in intArrayOf(11, 17)) {
+        r(0xFFFFFFFF.toInt(), x, o(12), 3, 3); r(ink, x + 1, o(12), 2, 3); r(0xFFFFFFFF.toInt(), x + 1, o(12), 1, 1)
+        r(tone(hair, -0.2f), x, o(10), 3, 1)
+        if (l.female) r(ink, x - 1, o(11), 4, 1)
+    }
+    r(tone(skin, -0.18f), 16, o(15), 1, 2)   // nariz
+    if (l.female) {
+        r(0xFFC2185B.toInt(), 13, o(18), 4, 1); r(tone(0xFFFF6F91.toInt(), 0.2f), 9, o(16), 2, 1); r(tone(0xFFFF6F91.toInt(), 0.2f), 19, o(16), 2, 1)
+        r(0xFFFFD54F.toInt(), 6, o(16), 1, 2)
+    } else r(tone(skin, -0.45f), 13, o(18), 4, 1)
+    // cabelo ou boné
+    val light = tone(hair, 0.28f)
+    fun cap() { vol(hair, 7, o(3), 15, 5); r(hair, 9, o(2), 11, 1); r(light, 10, o(4), 5, 1) }
     when (l.hairStyle) {
-        0, 4 -> { r(hairC, 2.6f, 0.8f, 6.8f, 2.4f); r(hairC, 2.6f, 2.6f, 1f, 2.2f); r(hairC, 8.4f, 2.6f, 1f, 2.2f) }
-        1 -> r(hairC, 2.6f, 0.8f, 6.8f, 2.6f)
-        2 -> { r(hairC, 4f, -1.5f, 4f, 3.5f); r(hairC, 2.8f, 1.6f, 6.4f, 1.4f) }
-        5 -> {
-            r(hairC, 2.8f, 3f, 0.9f, 1.6f)
-            r(topC, 2.6f, 0.8f, 6.8f, 2.4f)
-            r(Color(0xFF212121), 7.5f, 2.4f, 3.2f, 0.9f)
-        }
-        else -> {}
+        0, 4 -> { cap(); r(hair, 6, o(6), 3, 6); r(hair, 18, o(8), 4, 1); r(hair, 20, o(8), 2, 3) }
+        1 -> { cap(); r(hair, 5, o(6), 4, 14); r(hair, 20, o(7), 3, 13); r(hair, 16, o(8), 4, 2); r(light, 6, o(9), 1, 7) }
+        2 -> { cap(); vol(hair, 10, o(0), 13, 5); r(light, 13, o(1), 6, 1); r(hair, 6, o(6), 3, 5) }
+        5 -> { r(hair, 6, o(8), 3, 6); vol(shirt, 7, o(2), 15, 6); r(tone(shirt, -0.3f), 19, o(7), 8, 2); r(0xFFFFFFFF.toInt(), 15, o(4), 3, 2) }
+        else -> r(tone(skin, 0.35f), 10, o(6), 5, 1)
     }
     if (l.glasses) {
-        r(Color(0xFF212121), 4f, 4.4f, 5f, 0.5f)
-        r(Color(0x5590CAF9), 4.2f, 4.9f, 2.2f, 1.3f)
-        r(Color(0x5590CAF9), 6.7f, 4.9f, 2.2f, 1.3f)
+        for (x in intArrayOf(10, 16)) { r(ink, x, o(11), 5, 1); r(ink, x, o(15), 5, 1); r(ink, x, o(11), 1, 5); r(ink, x + 4, o(11), 1, 5) }
+        r(ink, 15, o(12), 1, 1); r(ink, 7, o(12), 3, 1)
     }
+    // contorno escuro em volta do desenho
+    val out = px.copyOf()
+    for (j in 0 until h) for (i in 0 until w) {
+        val k = j * w + i
+        if (px[k] == 0 && ((i > 0 && px[k - 1] != 0) || (i < w - 1 && px[k + 1] != 0) || (j > 0 && px[k - w] != 0) || (j < h - 1 && px[k + w] != 0))) out[k] = ink
+    }
+    return android.graphics.Bitmap.createBitmap(out, w, h, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
 }
 
 fun DrawScope.label(p: Paint, txt: String, wx: Float, y: Float, cam: Float, s: Float, sz: Float, col: Int) {
@@ -705,6 +757,12 @@ private fun CityWorld(g: GameState, me: PlayerProfile, spr: CitySprites, prefs: 
     val nearBank by remember { derivedStateOf { abs(px - BANK_X) < 55f } }
     val nearBar by remember { derivedStateOf { abs(px - BAR_X) < 55f } }
     val nearVenda by remember { derivedStateOf { abs(px - VENDA_X) < 50f } }
+    var pharmaDlg by remember { mutableStateOf(false) }
+    var dealerDlg by remember { mutableStateOf(false) }
+    val nearPharma by remember { derivedStateOf { abs(px - PHARMA_X) < 45f } }
+    val nearDealer by remember { derivedStateOf { abs(px - DEALER_X) < 70f } }
+    var barberDlg by remember { mutableStateOf(false) }
+    val nearBarber by remember { derivedStateOf { abs(px - BARBER_X) < 45f } }
     val nearRoupa by remember { derivedStateOf { abs(px - ROUPA_X) < 50f } }
     val nearLot by remember { derivedStateOf { LOT_X.indexOfFirst { abs(px - it) < 55f } } }
     val nearBiz by remember { derivedStateOf { COMPANY_X.indexOfFirst { abs(px - it) < 60f } } }
@@ -713,7 +771,7 @@ private fun CityWorld(g: GameState, me: PlayerProfile, spr: CitySprites, prefs: 
     }
 
     // true enquanto alguma janela/cena está aberta (o personagem não anda)
-    fun isBusy() = talk != null || taxi || meetDlg || homeDlg || sleeping || lateAsk || garageDlg || zoneDlg != null || lojaDlg != null || driveDlg || dragDlg || garageListDlg || summaryDlg || jobDlg || propDlg != null || busDlg || clubInside || propInside != null || bizDlg != null || shopDlg != null || chatPed != null || bankDlg || roupaDlg || lotDlg != null || loveDlg || tripDlg != null || barDlg || vendaDlg
+    fun isBusy() = talk != null || taxi || barberDlg || pharmaDlg || dealerDlg || meetDlg || homeDlg || sleeping || lateAsk || garageDlg || zoneDlg != null || lojaDlg != null || driveDlg || dragDlg || garageListDlg || summaryDlg || jobDlg || propDlg != null || busDlg || clubInside || propInside != null || bizDlg != null || shopDlg != null || chatPed != null || bankDlg || roupaDlg || lotDlg != null || loveDlg || tripDlg != null || barDlg || vendaDlg
 
     /** Táxi pra casa: se for de noite, já vai dormir. Sem dinheiro, o motorista leva mesmo assim. */
     fun rideHome() {
@@ -865,9 +923,8 @@ private fun CityWorld(g: GameState, me: PlayerProfile, spr: CitySprites, prefs: 
     }
 
     Column(Modifier.fillMaxSize()) {
-        NeedsBar(g)
-        WorkHud(g, px)
-        Canvas(Modifier.fillMaxWidth().weight(1f)) {
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+        Canvas(Modifier.fillMaxSize()) {
             val s = size.width / VIEW_W
             val oy = size.height - 150f * s
             val cam = (px - VIEW_W / 2f).coerceIn(WORLD_START, WORLD - VIEW_W)
@@ -1155,6 +1212,8 @@ private fun CityWorld(g: GameState, me: PlayerProfile, spr: CitySprites, prefs: 
                 drawDragStrip(cam, s, t, paint)
                 drawBank(bankOpen(g), cam, s, paint)
                 drawRoupa(roupaOpen(g), cam, s, paint)
+                drawBarber(cam, s, paint)
+                drawExtras(g, cam, s, paint)
                 drawLots(lots, lotClock, obraWork, cam, s, t, paint)
             }
 
@@ -1386,9 +1445,15 @@ private fun CityWorld(g: GameState, me: PlayerProfile, spr: CitySprites, prefs: 
                 }
             }
         }
-        Row(Modifier.fillMaxWidth(), Arrangement.End) { GfxButton() }
-        Row(Modifier.fillMaxWidth().padding(8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-            RoundHold(-1, { dir = if (it) -1 else 0 })
+        Column(Modifier.align(Alignment.TopCenter)) {
+            TopHud(g)
+            WorkHud(g, px)
+            Toast(g)
+        }
+        Box(Modifier.align(Alignment.BottomEnd)) { GfxButton() }
+        }
+        Row(Modifier.fillMaxWidth().background(HudBg).padding(horizontal = 10.dp, vertical = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            DrivePad(-1) { dir = if (it) -1 else 0 }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (near >= 0) {
                     Button(onClick = {
@@ -1431,6 +1496,12 @@ private fun CityWorld(g: GameState, me: PlayerProfile, spr: CitySprites, prefs: 
                     Button(onClick = { vendaDlg = true }) { Text(if (ruralVendaOpen(g.minutes)) "🧺 Venda da Dona Cida" else "Venda (6h às 19h)", fontSize = 13.sp) }
                 } else if (nearBank) {
                     Button(onClick = { bankDlg = true }) { Text(if (bankOpen(g)) "🏦 Banco Pistão" else "Banco (8h às 18h)", fontSize = 13.sp) }
+                } else if (nearPharma) {
+                    Button(onClick = { pharmaDlg = true }) { Text("Farmácia", fontSize = 13.sp) }
+                } else if (nearDealer) {
+                    Button(onClick = { dealerDlg = true }) { Text("Concessionária", fontSize = 13.sp) }
+                } else if (nearBarber) {
+                    Button(onClick = { barberDlg = true }) { Text("Barbearia", fontSize = 13.sp) }
                 } else if (nearRoupa) {
                     Button(onClick = { roupaDlg = true }) { Text(if (roupaOpen(g)) "👗 Moda Pistão" else "Roupas (9h às 20h)", fontSize = 13.sp) }
                 } else if (nearLot >= 0) {
@@ -1443,22 +1514,18 @@ private fun CityWorld(g: GameState, me: PlayerProfile, spr: CitySprites, prefs: 
                 } else {
                     Text(if (driveId != null || g.shift?.veh != null) "${(abs(vel) * 0.5f).toInt()} km/h" else districtNameAt(px), fontSize = 12.sp)
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    InvBagButton { bagDlg = true }
-                    TextButton(onClick = { if (driveId != null) driveId = null else driveDlg = true }, enabled = g.shift?.veh == null, contentPadding = PaddingValues(6.dp)) { Text(if (g.shift?.veh != null) "Em serviço" else if (driveId != null) "Descer" else "Dirigir", fontSize = 12.sp) }
-                }
-                Row {
-                    TextButton(onClick = { garageListDlg = true }, contentPadding = PaddingValues(6.dp)) { Text("Garagem", fontSize = 12.sp) }
-                    TextButton(onClick = { summaryDlg = true }, contentPadding = PaddingValues(6.dp)) { Text("Resumo", fontSize = 12.sp) }
-                    TextButton(onClick = { jobDlg = true }, contentPadding = PaddingValues(6.dp)) { Text("Trabalhar", fontSize = 12.sp) }
-                }
-                Row {
-                    TextButton(onClick = { if (g.shift != null) g.message = "Você está em serviço: encerre o turno antes de pegar táxi." else taxi = true }, contentPadding = PaddingValues(6.dp)) { Text("Táxi", fontSize = 12.sp) }
-                    TextButton(onClick = { run = !run }, contentPadding = PaddingValues(6.dp)) { Text(if (run) "Correndo" else "Andando", fontSize = 12.sp) }
-                    TextButton(onClick = { loveDlg = true }, contentPadding = PaddingValues(6.dp)) { Text("❤ Amor", fontSize = 12.sp) }
-                }
             }
-            RoundHold(1, { dir = if (it) 1 else 0 })
+            DrivePad(1) { dir = if (it) 1 else 0 }
+        }
+        Row(Modifier.fillMaxWidth().background(HudBg).padding(start = 4.dp, end = 4.dp, bottom = 6.dp), Arrangement.spacedBy(3.dp)) {
+            HudTile("mochila", "Mochila") { bagDlg = true }
+            HudTile(if (driveId != null) "descer" else "dirigir", if (g.shift?.veh != null) "Serviço" else if (driveId != null) "Descer" else "Dirigir", active = driveId != null, enabled = g.shift?.veh == null) { if (driveId != null) driveId = null else driveDlg = true }
+            HudTile("garagem", "Garagem") { garageListDlg = true }
+            HudTile("trabalho", "Trabalho", active = g.shift != null) { jobDlg = true }
+            HudTile("taxi", "Táxi") { if (g.shift != null) g.message = "Você está em serviço: encerre o turno antes de pegar táxi." else taxi = true }
+            HudTile(if (run) "correndo" else "andando", if (run) "Correndo" else "Andando", active = run) { run = !run }
+            HudTile("amor", "Amor") { loveDlg = true }
+            HudTile("resumo", "Resumo") { summaryDlg = true }
         }
     }
 
@@ -1504,6 +1571,9 @@ private fun CityWorld(g: GameState, me: PlayerProfile, spr: CitySprites, prefs: 
     if (vendaDlg) RuralShopDialog(g, "🧺 Venda da Dona Cida", VENDA_MENU_ITEMS, ruralVendaOpen(g.minutes), "6h às 19h", false) { vendaDlg = false }
     if (loveDlg) RelationshipDialog(g, prefs, me, onGo = { trip -> loveDlg = false; tripDlg = trip }) { loveDlg = false }
     tripDlg?.let { tr -> InteriorDialog(g, tr.room, storeIdx = tr.storeIdx, companions = tr.companions) { tripDlg = null } }
+    if (pharmaDlg) PharmacyDialog(g) { pharmaDlg = false }
+    if (dealerDlg) DealerDialog(g) { dealerDlg = false }
+    if (barberDlg) BarberDialog(g, me, onBuy = onLook) { barberDlg = false }
     if (roupaDlg) ClothesDialog(g, me, onBuy = onLook) { roupaDlg = false }
     lotDlg?.let { li -> LotDialog(g, li, lots, prefs, onLots = { lots = it }) { lotDlg = null } }
     if (clubInside) InteriorDialog(g, Room.CLUB) { clubInside = false }
@@ -1536,209 +1606,42 @@ private fun CityWorld(g: GameState, me: PlayerProfile, spr: CitySprites, prefs: 
         }
     }
     if (taxi) {
-        Dialog(onDismissRequest = { taxi = false }) {
-            Card {
-                Column(Modifier.verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Táxi - pra onde?", fontWeight = FontWeight.Bold)
-                    YARD_X.forEachIndexed { i, yx ->
-                        val dist = abs(px - yx)
-                        val fare = (dist / 25f).toInt().coerceAtLeast(10)
-                        val mins = (dist / 12f).toInt().coerceAtLeast(5)
-                        OutlinedButton(
-                            onClick = {
-                                if (g.money < fare) {
-                                    g.message = "Sem dinheiro pro táxi."
-                                } else {
-                                    g.money -= fare
-                                    g.spendTime(mins)
-                                    px = (yx - 40f).coerceAtLeast(20f)
-                                    prefs.edit().putFloat("x", px).apply()
-                                    g.save()
-                                }
-                                taxi = false
-                            },
-                            Modifier.fillMaxWidth(),
-                        ) { Text("${YARD_NAMES[i]} - ${brl(fare)}", fontSize = 13.sp) }
-                    }
-                    val distM = abs(px - MEET_X)
-                    val fareM = taxiFare(distM)
-                    OutlinedButton(
-                        onClick = {
-                            if (g.money < fareM) {
-                                g.message = "Sem dinheiro pro táxi."
-                            } else {
-                                g.money -= fareM
-                                g.spendTime(taxiMinutes(distM))
-                                px = MEET_X - 55f
-                                prefs.edit().putFloat("x", px).apply()
-                                g.save()
-                            }
-                            taxi = false
-                        },
-                        Modifier.fillMaxWidth(),
-                    ) { Text("Encontro de Carros - ${brl(fareM)}", fontSize = 13.sp) }
-                    val distG = abs(px - GARAGE_X)
-                    val fareG = taxiFare(distG)
-                    OutlinedButton(
-                        onClick = {
-                            if (g.money < fareG) {
-                                g.message = "Sem dinheiro pro táxi."
-                            } else {
-                                g.money -= fareG
-                                g.spendTime(taxiMinutes(distG))
-                                px = GARAGE_X - 75f
-                                prefs.edit().putFloat("x", px).apply()
-                                g.save()
-                            }
-                            taxi = false
-                        },
-                        Modifier.fillMaxWidth(),
-                    ) { Text("Oficina - ${brl(fareG)}", fontSize = 13.sp) }
-                    COMPANY_X.forEachIndexed { ci, cxx ->
-                        if (ci in g.companies) {
-                            val distC = abs(px - cxx)
-                            val fareC = taxiFare(distC)
-                            OutlinedButton(
-                                onClick = {
-                                    if (g.money < fareC) {
-                                        g.message = "Sem dinheiro pro táxi."
-                                    } else {
-                                        g.money -= fareC
-                                        g.spendTime(taxiMinutes(distC))
-                                        px = cxx - 75f
-                                        prefs.edit().putFloat("x", px).apply()
-                                        g.save()
-                                    }
-                                    taxi = false
-                                },
-                                Modifier.fillMaxWidth(),
-                            ) { Text("${COMPANY_ICONS[ci]} ${g.empName(ci)} - ${brl(fareC)}", fontSize = 13.sp) }
-                        }
-                    }
-                    LOJA_X.forEachIndexed { li, lxx ->
-                        val lt = g.lojas[li]
-                        if (lt != null) {
-                            val distL = abs(px - lxx)
-                            val fareL = taxiFare(distL)
-                            OutlinedButton(
-                                onClick = {
-                                    if (g.money < fareL) {
-                                        g.message = "Sem dinheiro pro táxi."
-                                    } else {
-                                        g.money -= fareL
-                                        g.spendTime(taxiMinutes(distL))
-                                        px = lxx - 75f
-                                        prefs.edit().putFloat("x", px).apply()
-                                        g.save()
-                                    }
-                                    taxi = false
-                                },
-                                Modifier.fillMaxWidth(),
-                            ) { Text("${LOJA_ICONS[lt]} ${g.lojaName(li)} - ${brl(fareL)}", fontSize = 13.sp) }
-                        }
-                    }
-                    val distD = abs(px - DRAG_X)
-                    val fareD = taxiFare(distD)
-                    OutlinedButton(
-                        onClick = {
-                            if (g.money < fareD) {
-                                g.message = "Sem dinheiro pro táxi."
-                            } else {
-                                g.money -= fareD
-                                g.spendTime(taxiMinutes(distD))
-                                px = DRAG_X - 75f
-                                prefs.edit().putFloat("x", px).apply()
-                                g.save()
-                            }
-                            taxi = false
-                        },
-                        Modifier.fillMaxWidth(),
-                    ) { Text("Pista de Arrancada - ${brl(fareD)}", fontSize = 13.sp) }
-                    val distP = abs(px - PARK_X)
-                    OutlinedButton(
-                        onClick = {
-                            val fareP = taxiFare(distP)
-                            if (g.money < fareP) {
-                                g.message = "Sem dinheiro pro táxi."
-                            } else {
-                                g.money -= fareP
-                                g.spendTime(taxiMinutes(distP))
-                                px = PARK_X - 75f
-                                prefs.edit().putFloat("x", px).apply()
-                                g.save()
-                            }
-                            taxi = false
-                        },
-                        Modifier.fillMaxWidth(),
-                    ) { Text("Parque Central - ${brl(taxiFare(distP))}", fontSize = 13.sp) }
-                    val distB = abs(px - BEACH_X)
-                    OutlinedButton(
-                        onClick = {
-                            val fareB = taxiFare(distB)
-                            if (g.money < fareB) {
-                                g.message = "Sem dinheiro pro táxi."
-                            } else {
-                                g.money -= fareB
-                                g.spendTime(taxiMinutes(distB))
-                                px = BEACH_X - 75f
-                                prefs.edit().putFloat("x", px).apply()
-                                g.save()
-                            }
-                            taxi = false
-                        },
-                        Modifier.fillMaxWidth(),
-                    ) { Text("Praia - ${brl(taxiFare(distB))}", fontSize = 13.sp) }
-                    val distV = abs(px - BAR_X)
-                    OutlinedButton(
-                        onClick = {
-                            val fareV = taxiFare(distV)
-                            if (g.money < fareV) {
-                                g.message = "Sem dinheiro pro táxi."
-                            } else {
-                                g.money -= fareV
-                                g.spendTime(taxiMinutes(distV))
-                                px = BAR_X + 75f
-                                prefs.edit().putFloat("x", px).apply()
-                                g.save()
-                            }
-                            taxi = false
-                        },
-                        Modifier.fillMaxWidth(),
-                    ) { Text("Vila Sossego (zona rural) - ${brl(taxiFare(distV))}", fontSize = 13.sp) }
-                    val fareH = taxiFare(abs(px - HOME_X))
-                    OutlinedButton(
-                        onClick = { taxi = false; rideHome() },
-                        Modifier.fillMaxWidth(),
-                    ) { Text((if (canSleep(g.minutes)) "Casa (ir dormir) -" else "Minha casa -") + brl(fareH), fontSize = 13.sp) }
-                    TextButton(onClick = { taxi = false }) { Text("Cancelar") }
-                }
+        val rides = buildList {
+            fun dest(icon: String, name: String, x: Float, offset: Float = -75f) =
+                add(Ride(icon, name, x, x + offset, taxiFare(abs(px - x)), taxiMinutes(abs(px - x))))
+            YARD_X.forEachIndexed { i, x ->
+                val dist = abs(px - x)
+                add(Ride("carro", YARD_NAMES[i], x, (x - 40f).coerceAtLeast(20f), (dist / 25f).toInt().coerceAtLeast(10), (dist / 12f).toInt().coerceAtLeast(5)))
+            }
+            dest("carro", "Encontro de Carros", MEET_X, -55f)
+            dest("garagem", "Oficina", GARAGE_X)
+            COMPANY_X.forEachIndexed { i, x -> if (i in g.companies) dest("trabalho", g.empName(i), x) }
+            LOJA_X.forEachIndexed { i, x -> if (g.lojas[i] != null) dest("mochila", g.lojaName(i), x) }
+            dest("local", "Farmácia", PHARMA_X)
+            dest("carro", "Concessionária", DEALER_X)
+            dest("local", "Barbearia", BARBER_X)
+            dest("local", "Moda Pistão", ROUPA_X)
+            dest("carro", "Pista de Arrancada", DRAG_X)
+            dest("local", "Parque Central", PARK_X)
+            dest("local", "Praia", BEACH_X)
+            dest("local", "Vila Sossego (zona rural)", BAR_X, 75f)
+            dest("casa", if (canSleep(g.minutes)) "Casa (ir dormir)" else "Minha casa", HOME_X)
+        }
+        TaxiApp(districtNameAt(px), px, g.money, rides, onClose = { taxi = false }) { ride ->
+            taxi = false
+            if (ride.icon == "casa") rideHome()
+            else if (g.money >= ride.fare) {
+                g.money -= ride.fare
+                g.spendTime(ride.minutes)
+                px = ride.arrive
+                prefs.edit().putFloat("x", px).apply()
+                g.save()
             }
         }
     }
 }
 
 /** Botão redondo que anda enquanto está pressionado (-1 = esquerda, 1 = direita). */
-@Composable
-private fun RoundHold(side: Int, onHold: (Boolean) -> Unit) {
-    var pressed by remember { mutableStateOf(false) }
-    val bg = if (pressed) Color(0xFF7E57C2) else Color(0xFF4A3A8C)
-    Box(
-        Modifier.size(78.dp).background(bg, CircleShape).border(3.dp, Color(0xFFD1C4E9), CircleShape)
-            .pointerInput(Unit) {
-                detectTapGestures(onPress = { pressed = true; onHold(true); tryAwaitRelease(); pressed = false; onHold(false) })
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Canvas(Modifier.size(30.dp)) {
-            val p = Path()
-            if (side < 0) { p.moveTo(size.width, 0f); p.lineTo(0f, size.height / 2f); p.lineTo(size.width, size.height) }
-            else { p.moveTo(0f, 0f); p.lineTo(size.width, size.height / 2f); p.lineTo(0f, size.height) }
-            p.close()
-            drawPath(p, Color.White)
-        }
-    }
-}
-
 // ------------------------------------------------------------ criação de personagem
 
 @Composable

@@ -13,10 +13,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Visual moderno: grafite profundo, violeta elétrico + verde-água, cantos bem arredondados. */
+/** Visual moderno: grafite profundo, amarelo de faixa de rua + verde-água, cantos bem arredondados. */
 private val GameColors = darkColorScheme(
-    primary = Color(0xFF9A8CFF), onPrimary = Color(0xFF15103F),
-    primaryContainer = Color(0xFF2E2870), onPrimaryContainer = Color(0xFFE4DFFF),
+    primary = Color(0xFFFFC233), onPrimary = Color(0xFF241A00),
+    primaryContainer = Color(0xFF4A3D14), onPrimaryContainer = Color(0xFFFFEBB0),
     secondary = Color(0xFF3DDBC0), onSecondary = Color(0xFF00382F),
     secondaryContainer = Color(0xFF173F3A), onSecondaryContainer = Color(0xFFBFF5EA),
     tertiary = Color(0xFFFFB86B), onTertiary = Color(0xFF442700),

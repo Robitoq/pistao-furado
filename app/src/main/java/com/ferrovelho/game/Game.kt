@@ -454,6 +454,17 @@ class GameState(context: Context) {
         save()
     }
 
+    /** Carro zero da concessionária. */
+    fun buyNew(model: Int, color: Int, price: Int) {
+        if (garage.size >= slots) { message = "Garagem cheia! Venda um carro ou compre mais uma vaga."; return }
+        if (price > money) { message = "Dinheiro insuficiente."; return }
+        money -= price
+        tick(30)
+        garage = garage + OwnedCar(nextId++, model, CATALOG[model].to, color, List(5) { 100 }, emptyList(), price)
+        message = "Comprou um ${CATALOG[model].fullName} zero!"
+        save()
+    }
+
     fun buySlot() {
         val c = slotCost
         if (c > money) { message = "Uma vaga nova custa ${brl(c)}."; return }

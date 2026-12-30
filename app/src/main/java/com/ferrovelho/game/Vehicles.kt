@@ -298,6 +298,15 @@ class VehSet(
 
         val k2 = if (Gfx.high) 2 else 1
         val out = if (Gfx.high) scale2x(px, w, h).also { clearcoat(it, isPaint, w, h, 1f - sev) } else px
+        // contorno escuro em volta da lataria e das rodas
+        val ow = w * k2
+        val src2 = out.copyOf()
+        for (k in out.indices) {
+            if ((src2[k] ushr 24) != 0) continue
+            val x = k % ow
+            if ((x > 0 && (src2[k - 1] ushr 24) == 255) || (x < ow - 1 && (src2[k + 1] ushr 24) == 255) ||
+                (k >= ow && (src2[k - ow] ushr 24) == 255) || (k + ow < src2.size && (src2[k + ow] ushr 24) == 255)) out[k] = 0xFF17131F.toInt()
+        }
         val bmp = Bitmap.createBitmap(w * k2, h * k2, Bitmap.Config.ARGB_8888)
         bmp.setPixels(out, 0, w * k2, 0, 0, w * k2, h * k2)
         return bmp.asImageBitmap()
