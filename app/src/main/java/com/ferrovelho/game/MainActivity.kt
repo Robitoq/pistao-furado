@@ -28,6 +28,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Gfx.load(applicationContext)
         Music.init(applicationContext)
         Voice.init(applicationContext)
         val crashPrefs = getSharedPreferences("crash", Context.MODE_PRIVATE)

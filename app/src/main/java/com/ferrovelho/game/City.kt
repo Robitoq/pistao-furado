@@ -881,12 +881,12 @@ private fun CityWorld(g: GameState, me: PlayerProfile, spr: CitySprites, prefs: 
             val lotClock = lotNow(g)
 
             // prédios do fundo: larguras/alturas irregulares, antena, caixa d'água e janelas (algumas acesas)
-            fun skyline() {
+            fun skyline(dx: Float = 0f, a: Float = 1f) {
                 val skyK = skyScale(cam + VIEW_W / 2f)
                 for (layer in 0..1) {
                     val par = if (layer == 0) 0.3f else 0.5f
                     val step = if (layer == 0) 52f else 36f
-                    val fc = cam * par
+                    val fc = cam * par - dx * (1f - par)
                     val baseCol = if (layer == 0) Color(0xFFBBD0E4) else Color(0xFF9DB7CC)
                     var i0 = (fc / step).toInt() - 1
                     while (i0 * step < fc + VIEW_W + step) {
@@ -898,7 +898,8 @@ private fun CityWorld(g: GameState, me: PlayerProfile, spr: CitySprites, prefs: 
                         if (x0 + cam < 0f) { i0++; continue }
                         val top = 104f - hh
                         val col = lerp(baseCol, Color(0xFF8FA3B8), ((h1 / 7) % 3) * 0.12f)
-                        drawRect(col, Offset(x0 * s, oy + top * s), Size(bw * s, hh * s))
+                        drawRect(col, Offset(x0 * s, oy + top * s), Size(bw * s, hh * s), alpha = a)
+                        if (a < 1f) { i0++; continue }   // passes de desfoque só desenham a silhueta
                         when ((h1 / 3) % 5) {
                             0 -> drawRect(col, Offset((x0 + bw * 0.3f) * s, oy + (top - 5f) * s), Size(bw * 0.4f * s, 5f * s))
                             1 -> drawRect(col, Offset((x0 + bw * 0.6f) * s, oy + (top - 9f) * s), Size(0.8f * s, 9f * s))
@@ -946,8 +947,17 @@ private fun CityWorld(g: GameState, me: PlayerProfile, spr: CitySprites, prefs: 
                 drawRect(ca, Offset((cx + 6f) * s, cy - 4f * s), Size((cw - 12f) * s, 4f * s))
                 drawRect(ca, Offset((cx + 12f) * s, cy - 7f * s), Size(8f * s, 3f * s))
             }
+            skyLight(oy, s, night)
+            hills(cam, oy, s, night)
             drawRuralBack(cam, s, oy, night)
             skyline()
+            // desfoque: bordas suaves no fundo, que esticam quando a câmera anda
+            val spread = 1.4f + (abs(vel) / 12f).coerceAtMost(7f)
+            if (Gfx.high) {
+                skyline(-spread, 0.28f)
+                skyline(spread, 0.28f)
+            }
+            haze(oy, s, night)
 
             // ================= MUNDO (durante o dia: cenário parado) =================
             withTransform({ translate(0f, oy) }) {
@@ -1008,8 +1018,7 @@ private fun CityWorld(g: GameState, me: PlayerProfile, spr: CitySprites, prefs: 
                             val bw = spr.bld[ci.idx].width.toFloat()
                             val bh = spr.bld[ci.idx].height.toFloat()
                             wr(Color(0x33000000), ci.x, 101f, bw, 3f, cam, s)
-                            sp(spr.bld[ci.idx], ci.x, 104f, cam, s)
-                            wr(Color(0x14000000), ci.x, 98f, bw, 6f, cam, s)
+                            drawModBuilding(ci.idx, ci.x, bw, bh, cam, s)
                         }
                         1 -> sp(spr.tree[ci.idx], ci.x, 112f, cam, s)
                         2 -> sp(spr.lamp[ci.idx.coerceIn(0, 1)], ci.x, 116f, cam, s)
@@ -1169,10 +1178,9 @@ private fun CityWorld(g: GameState, me: PlayerProfile, spr: CitySprites, prefs: 
                     for (ci in city) {
                         if (ci.x > cam + VIEW_W + 20f || ci.x < cam - 110f) continue
                         if (ci.kind == 0) {
-                            sp(spr.win[ci.idx], ci.x, 104f, cam, s, 1f, false, null, night)
                             val bw = spr.bld[ci.idx].width.toFloat()
                             val bh = spr.bld[ci.idx].height.toFloat()
-                            glow(Offset((ci.x + bw / 2f - cam) * s, (104f - bh * 0.5f) * s), max(bw, bh) * 0.55f * s, Color(0xFFFFD27A).copy(alpha = 0.16f * night))
+                            drawModBuildingLit(ci.idx, ci.x, bw, bh, cam, s, t, night, paint)
                         }
                     }
                     YARD_X.forEachIndexed { i, yx ->
@@ -1280,6 +1288,10 @@ private fun CityWorld(g: GameState, me: PlayerProfile, spr: CitySprites, prefs: 
                 if (laneY < 148f) drawPlayerCar()
                 drawLane(1)
                 drawPlayerCar()
+                if ((wveh != null || dcar != null) && abs(vel) > 1f) {
+                    exhaust(px, laneY, if (face < 0) -1f else 1f, abs(vel), cam, s, t)
+                }
+                ambient(0f, s, t, night)
             }
             // à noite, rua e gente escurecem um pouco (pra não parecer recortado em cima da escuridão)
             if (night > 0f) {
@@ -1311,6 +1323,8 @@ private fun CityWorld(g: GameState, me: PlayerProfile, spr: CitySprites, prefs: 
                             )
                             glow(Offset(lc.x, 114f * s), 26f * s, Color(0xFFFFC66E).copy(alpha = 0.35f * night))
                             glow(lc, 7f * s, Color(0xFFFFF1C2).copy(alpha = 0.95f * night))
+                            flare(lc, 14f * s, Color(0xFFFFE9B0).copy(alpha = 0.8f * night))
+                            lampVolume(lc, s, t, night)
                         }
                     }
                     fun carLamps(cxw: Float, by: Float, sgn: Float, si: Int, tint: Color = Color(0xFFFFF3B0)) {
@@ -1326,6 +1340,7 @@ private fun CityWorld(g: GameState, me: PlayerProfile, spr: CitySprites, prefs: 
                             blendMode = BlendMode.Plus,
                         )
                         glow(fp, 5f * s, Color(0xFFFFFFFF).copy(alpha = 0.95f * night))
+                        flare(fp, 12f * s, Color.White.copy(alpha = 0.7f * night))
                         val tx = cxw + sgn * (m.tl[0] - m.cx)
                         val ty = by - (m.gy - m.tl[1])
                         wr(Color(0xFFFF1744).copy(alpha = night), tx - 1f, ty - 1f, 2f, 2f, cam, s)
@@ -1346,6 +1361,9 @@ private fun CityWorld(g: GameState, me: PlayerProfile, spr: CitySprites, prefs: 
                     }
                 }
             }
+
+            sunRays(oy, s, t, night)
+            colorGrade(night)
 
             // ================= BALÕES E NOMES (por último: nada fica por cima do texto) =================
             withTransform({ translate(0f, oy) }) {
@@ -1368,6 +1386,7 @@ private fun CityWorld(g: GameState, me: PlayerProfile, spr: CitySprites, prefs: 
                 }
             }
         }
+        Row(Modifier.fillMaxWidth(), Arrangement.End) { GfxButton() }
         Row(Modifier.fillMaxWidth().padding(8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             RoundHold(-1, { dir = if (it) -1 else 0 })
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
