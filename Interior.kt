@@ -654,13 +654,7 @@ private fun DrawScope.drawRoom(g: GameState, room: Room, u: Float, t: Float, nCa
             tag(sign.uppercase(), GW / 2f * u, 1.5f * u, u * 0.55f, Color(0xFF12002B), Color(0xFF00E5FF), Color(0xFFFF2E93))
         }
         Room.STORE -> {
-            r(0xFFF0E6C8, 0f, 0f, GW, 4.6f); r(0xFFBFA77A, 0f, 4.1f, GW, 0.5f)
-            for (i in 0 until 3) { r(0xFF6D4C41, 0.6f + i * 0.0f, 0.9f, 3.2f, 2.8f).also { }; }
-            listOf(0xFFE53935, 0xFFFDD835, 0xFF43A047, 0xFF1E88E5).forEachIndexed { i, c -> r(c, 0.9f + i * 0.7f, 1.2f, 0.5f, 0.5f); r(c, 0.9f + i * 0.7f, 2.3f, 0.5f, 0.5f) }
-            r(0xFF6D4C41, 12.6f, 0.9f, 3f, 2.8f); listOf(0xFFFB8C00, 0xFF8E24AA, 0xFF00ACC1).forEachIndexed { i, c -> r(c, 12.9f + i * 0.8f, 1.2f, 0.6f, 0.6f); r(c, 12.9f + i * 0.8f, 2.3f, 0.6f, 0.6f) }
-            for (iy in 5 until 12) for (ix in 0 until 16) r(if ((ix + iy) % 2 == 0) 0xFFE2D3B0 else 0xFFD2BF96, ix.toFloat(), iy.toFloat(), 1f, 1f)
-            r(0xFF8D6E63, 4.8f, 4.9f, 6.4f, 1.3f); r(0xFFA1887F, 4.8f, 4.9f, 6.4f, 0.3f)
-            r(0xFFC62828, 6.8f, 11.4f, 2.4f, 0.6f)
+            drawStoreInterior(sign, u)
             tag(sign, GW / 2f * u, 0.8f * u, u * 0.5f, Color(0xFFD32F2F), Color.White, Color(0xFF3E2723))
         }
         Room.PARK -> {

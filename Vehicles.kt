@@ -109,10 +109,11 @@ class VehSet(
         val b = bucket.coerceIn(0, 10)
         // deco: 0 nada, 1 faixa, 2..7 adesivos do pack; +8 = insulfilm (vidro escuro nos sprites do pack)
         val key = (((i.toLong() * 16777216L + rgb.toLong()) * 16L) + b.toLong()) * 16L + (deco and 15).toLong()
-        val hit = cache[key]
+        val cacheKey = key * 2L + if (Gfx.high) 1L else 0L
+        val hit = cache[cacheKey]
         if (hit != null) return hit
         val made = bake(i, rgb, b, deco)
-        cache[key] = made
+        cache[cacheKey] = made
         return made
     }
 
@@ -295,8 +296,19 @@ class VehSet(
             }
         }
 
-        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        bmp.setPixels(px, 0, w, 0, 0, w, h)
+        val k2 = if (Gfx.high) 2 else 1
+        val out = if (Gfx.high) scale2x(px, w, h).also { clearcoat(it, isPaint, w, h, 1f - sev) } else px
+        // contorno escuro em volta da lataria e das rodas
+        val ow = w * k2
+        val src2 = out.copyOf()
+        for (k in out.indices) {
+            if ((src2[k] ushr 24) != 0) continue
+            val x = k % ow
+            if ((x > 0 && (src2[k - 1] ushr 24) == 255) || (x < ow - 1 && (src2[k + 1] ushr 24) == 255) ||
+                (k >= ow && (src2[k - ow] ushr 24) == 255) || (k + ow < src2.size && (src2[k + ow] ushr 24) == 255)) out[k] = 0xFF17131F.toInt()
+        }
+        val bmp = Bitmap.createBitmap(w * k2, h * k2, Bitmap.Config.ARGB_8888)
+        bmp.setPixels(out, 0, w * k2, 0, 0, w * k2, h * k2)
         return bmp.asImageBitmap()
     }
 }
@@ -326,6 +338,14 @@ fun vehicleFor(b: Body): Int = if (b.pk >= 0) b.pk else when (b) {
 private fun DrawScope.img(im: ImageBitmap, sx: Int, sy: Int, sw: Int, sh: Int, dx: Int, dy: Int, filter: ColorFilter? = null) {
     drawImage(
         im, IntOffset(sx, sy), IntSize(sw, sh), IntOffset(dx, dy), IntSize(sw, sh), 1f,
+        androidx.compose.ui.graphics.drawscope.Fill, filter, BlendMode.SrcOver, FilterQuality.None,
+    )
+}
+
+/** carroceria em 2x (subdividida) desenhada no tamanho original */
+private fun DrawScope.bodyImg(im: ImageBitmap, w: Int, h: Int, dx: Int, dy: Int, alpha: Float = 1f, filter: ColorFilter? = null) {
+    drawImage(
+        im, IntOffset.Zero, IntSize(im.width, im.height), IntOffset(dx, dy), IntSize(w, h), alpha,
         androidx.compose.ui.graphics.drawscope.Fill, filter, BlendMode.SrcOver, FilterQuality.None,
     )
 }
@@ -388,8 +408,16 @@ fun DrawScope.drawVeh(
                 drawRect(nc.copy(alpha = 0.28f), Offset(m.rear + 1f, gy - 1f), Size((m.front - m.rear - 2).toFloat(), 4f))
                 drawRect(nc, Offset(m.rear + 5f, gy - 1f), Size((m.front - m.rear - 10).toFloat(), 1f))
             }
+            // ---- reflexo da carroceria no asfalto (só carros com motorista)
+            if (Gfx.high && driver != null) withTransform({ scale(1f, -0.45f, Offset(0f, gy)) }) { bodyImg(body, w, h, 0, dy, 0.2f) }
             drawRect(Color(0x55000000), Offset(m.rear + 1f, gy), Size((m.front - m.rear - 1).toFloat(), 1f))
             drawRect(Color(0x2E000000), Offset(m.rear + 4f, gy + 1f), Size((m.front - m.rear - 7).toFloat(), 1f))
+
+            // ---- motion blur: rastro da carroceria, mais longo quanto mais rápido
+            if (Gfx.high && speed > 35f) {
+                val len = min((speed - 35f) / 10f, 9f)
+                for (n in 3 downTo 1) bodyImg(body, w, h, -(len * n / 3f).roundToInt(), dy, 0.26f / n)
+            }
 
             // ---- interior, banco e motorista (atrás da carroceria: só aparecem pelo vidro)
             if (m.cab) {
@@ -492,13 +520,13 @@ fun DrawScope.drawVeh(
             }
 
             // ---- carroceria
-            img(body, 0, 0, w, h, 0, dy)
+            bodyImg(body, w, h, 0, dy)
 
             // ---- tuning por cima
             val bt = (m.bot - 4 + dy).toFloat()
             if ("metalica" in tuning) {
                 // verniz metálico: brilho por cima da pintura (só onde há carroceria) + partículas correndo na lataria
-                img(body, 0, 0, w, h, 0, dy, ColorFilter.tint(Color(0x2EFFFFFF), BlendMode.SrcAtop))
+                bodyImg(body, w, h, 0, dy, 1f, ColorFilter.tint(Color(0x2EFFFFFF), BlendMode.SrcAtop))
                 val dx0 = m.door[0]
                 val dw = max(4, m.door[2] - m.door[0])
                 for (k in 0..3) {

@@ -73,11 +73,8 @@ private fun condColor(v: Int): Color = when {
 @Composable
 fun FerroVelhoApp(g: GameState) {
     LaunchedEffect(Unit) { while (true) { delay(1000); g.clockTick() } }
-    Scaffold(topBar = { TopStatus(g) }) { pad ->
-        Column(Modifier.padding(pad).fillMaxSize()) {
-            if (g.message.isNotEmpty()) MessageBar(g)
-            CityScreen(g)
-        }
+    Scaffold { pad ->
+        Box(Modifier.padding(pad).fillMaxSize()) { CityScreen(g) }
     }
     if (g.bankrupt) {
         AlertDialog(
@@ -86,39 +83,6 @@ fun FerroVelhoApp(g: GameState) {
             text = { Text("As dívidas passaram do limite e o banco levou tudo. Você chegou ao dia ${g.day}, com ${g.sold} carros e ${g.hSold} casas vendidas. Dá pra recomeçar do zero.") },
             confirmButton = { TextButton(onClick = { g.newGame() }) { Text("Recomeçar") } },
         )
-    }
-}
-
-@Composable
-private fun TopStatus(g: GameState) {
-    Surface(tonalElevation = 3.dp) {
-        Row(
-            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(brl(g.money), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = if (g.money >= 0) GREEN else RED)
-                Text(g.dateText(), fontSize = 12.sp)
-                Text("Dia ${g.day} • mercado ${(g.marketIndex() * 100).roundToInt()}% ${g.trendArrow()}", fontSize = 12.sp)
-                g.event?.let { Text("${it.title} — ${it.text}", fontSize = 11.sp) }
-            }
-            var snd by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(Music.enabled) }
-            val sctx = androidx.compose.ui.platform.LocalContext.current
-            Text(
-                if (snd) "Som" else "Mudo", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.clickable { snd = Music.toggle(sctx.applicationContext) }.padding(end = 10.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun MessageBar(g: GameState) {
-    Card(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).clickable { g.message = "" },
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-    ) {
-        Text(g.message + "  (toque para fechar)", Modifier.padding(10.dp), fontSize = 13.sp)
     }
 }
 

@@ -139,9 +139,9 @@ val STORES: List<Store> by lazy {
 @Composable
 fun NeedsBar(g: GameState) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        NeedMeter("🍔", g.hunger, Modifier.weight(1f))
-        NeedMeter("🥤", g.thirst, Modifier.weight(1f))
-        NeedMeter("😴", g.energy, Modifier.weight(1f))   // sono: não trava o relógio, só deixa o personagem mais lento
+        NeedMeter("fome", g.hunger, Modifier.weight(1f))
+        NeedMeter("sede", g.thirst, Modifier.weight(1f))
+        NeedMeter("sono", g.energy, Modifier.weight(1f))   // sono: não trava o relógio, só deixa o personagem mais lento
     }
 }
 
@@ -149,7 +149,7 @@ fun NeedsBar(g: GameState) {
 private fun NeedMeter(icon: String, v: Double, modifier: Modifier) {
     val col = if (v < 15) Color(0xFFEF5350) else if (v < 40) Color(0xFFFFA726) else Color(0xFF66BB6A)
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(icon, fontSize = 13.sp)
+        GameIcon(icon, 18.dp)
         Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFF14121A))) {
             Box(Modifier.fillMaxWidth((v / 100.0).toFloat().coerceIn(0f, 1f)).fillMaxHeight().background(col))
         }

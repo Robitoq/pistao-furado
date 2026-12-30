@@ -459,14 +459,14 @@ fun BankDialog(g: GameState, prefs: SharedPreferences, onClose: () -> Unit) {
 
 // ---------------------------------------- Loja de roupas
 
-private val TOPS = listOf("Camiseta", "Regata", "Jaqueta")
+private val TOPS = listOf("Camiseta", "Regata", "Jaqueta", "Camisa", "Listrada", "Moletom")
 private val BOTS = listOf("Calça", "Bermuda", "Saia")
 
 @Composable
 private fun OptRow(title: String, names: List<String>, sel: Int, onSel: (Int) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(title, fontSize = 12.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             names.forEachIndexed { i, n ->
                 if (i == sel) Button({ onSel(i) }, contentPadding = PaddingValues(horizontal = 10.dp)) { Text(n, fontSize = 12.sp) }
                 else OutlinedButton({ onSel(i) }, contentPadding = PaddingValues(horizontal = 10.dp)) { Text(n, fontSize = 12.sp) }
