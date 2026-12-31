@@ -373,6 +373,13 @@ val CATALOG: List<CarModel> = listOf(
     m("Aston Martin", "Vantage", 1200000, Body.P_L_ASTON, ES, 2018, 2025),
     m("McLaren", "Senna", 6000000, Body.P_L_SENNA, ES, 2018, 2019),
     m("Lamborghini", "Revuelto", 4500000, Body.P_L_REVUELTO, ES, 2024, 2026),
+    // ---------- clássicos com desenho próprio (sempre no FIM: o save guarda o número do modelo) ----------
+    m("Volkswagen", "Gol Quadrado GTI", 38000, Body.P_GOL_Q, ES, 1988, 1994),
+    m("Volkswagen", "Fusca Itamar", 32000, Body.P_FUSCA, CL, 1993, 1996),
+    m("Volkswagen", "Kombi Corujinha", 55000, Body.P_KOMBI, CL, 1967, 1975),
+    m("Chevrolet", "Opala Diplomata", 70000, Body.P_OPALA, CL, 1980, 1992),
+    m("Chevrolet", "Chevette Tubarão", 18000, Body.P_CHEVETTE, CL, 1973, 1977),
+    m("Ford", "Maverick V8", 160000, Body.P_MAVERICK, CL, 1973, 1979),
 )
 
 /**
@@ -384,10 +391,17 @@ fun tuneBlock(m: CarModel, t: Tuning): String? {
     val ev = m.name == "Dolphin" || m.name == "Seal" || m.name == "Model S"
     // sprites dos packs: TODA peça tem versão visual pra eles (rodas, aerofólio, neon, suspensão...). Só o carro elétrico
     // não aceita turbo/escape.
-    if (b.packKind.isNotEmpty()) return when (t.id) {
-        "turbo" -> if (ev) "Carro elétrico, sem motor a combustão" else null
-        "escape" -> if (ev) "Carro elétrico, sem escapamento" else null
-        else -> null
+    // sprites dos packs: a peça só é oferecida se combina com o formato do veículo
+    if (b.packKind.isNotEmpty()) {
+        val k = b.packKind
+        return when {
+            ev && (t.id == "turbo" || t.id == "escape") -> "Carro elétrico, sem motor a combustão"
+            t.id == "aerofolio" && k in listOf("van", "beetle", "pickup", "suv", "truck", "bus", "moto", "super") -> "Não cabe nesse formato"
+            t.id == "parachoque" && k in listOf("van", "beetle", "truck", "bus", "moto") -> "Não existe kit pra ele"
+            t.id == "rebaixada" && k in listOf("pickup", "suv", "truck", "bus", "moto") -> "Não rebaixa esse veículo"
+            t.id == "turbo" && k == "van" -> "Não serve nesse motor"
+            else -> null
+        }
     }
     return when (t.id) {
         "aerofolio" -> if (b in listOf(Body.PICKUP, Body.VAN, Body.JEEP, Body.SUV, Body.MPV, Body.BEETLE, Body.SUPER, Body.P911))

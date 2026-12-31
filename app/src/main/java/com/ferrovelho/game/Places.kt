@@ -439,12 +439,16 @@ fun StreetChat(g: GameState, look: Look, name: String, me: String, onClose: () -
     LaunchedEffect(Unit) { Voice.speak(line, if (look.female) 1.3f else 0.95f) }
     fun say(t: String) { line = t; Voice.speak(t, if (look.female) 1.3f else 0.95f) }
     Dialog(onDismissRequest = onClose) {
-        Card {
+        Card(border = androidx.compose.foundation.BorderStroke(2.dp, HudYellow), shape = HudShape) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     PixelPerson(BuyerLook(look.female, CSKIN[look.skin], CHAIR[look.hair], CTOP[look.top], CBOT[look.bottom]), Modifier.size(48.dp, 84.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(name, fontWeight = FontWeight.Bold)
+                        // o nome combina com quem aparece na rua
+                        val women = listOf("Dona Marta", "Cláudia", "Bia", "Lúcia", "Vera")
+                        val men = listOf("Seu Nilton", "Jorginho", "Rogério", "Seu Joaquim", "Marquinhos", "Dudu")
+                        val right = if (look.female) women else men
+                        Text(if (name in right || (name !in women && name !in men)) name else right[(name.hashCode() and 0xFFFF) % right.size], fontWeight = FontWeight.Bold)
                         Text("“$line”", fontSize = 14.sp)
                     }
                 }

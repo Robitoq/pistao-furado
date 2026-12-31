@@ -397,16 +397,8 @@ fun DrawScope.drawVeh(
         withTransform({ translate((31 - m.cx).toFloat(), (22 - m.gy).toFloat()) }) {
             // ---- neon + sombra no chão
             if ("neon" in tuning) {
-                // cor do neon alterna devagar entre ciano e magenta; luz espalhada no chão embaixo do carro
-                val mix = (0.5f + 0.5f * sin(t * 2f * PI.toFloat() * 0.35f)).coerceIn(0f, 1f)
-                val nc = if (m.pack) {
-                    // pack: cor do neon escolhida no pack de tunagem (por carro), com um brilho pulsando
-                    val pn = Color(NEON_COLORS[k.coerceAtLeast(0) % NEON_COLORS.size])
-                    Color(pn.red + (1f - pn.red) * mix * 0.35f, pn.green + (1f - pn.green) * mix * 0.35f, pn.blue + (1f - pn.blue) * mix * 0.35f, 1f)
-                } else Color(0xFF00E5FF).let { a -> Color(a.red + (1f - a.red) * mix, a.green * (1f - mix * 0.8f), a.blue + (0.6f - a.blue) * mix * 0.5f, 1f) }
-                glow(Offset(m.cx.toFloat(), gy - 1f), 34f, nc.copy(alpha = 0.55f))
-                drawRect(nc.copy(alpha = 0.28f), Offset(m.rear + 1f, gy - 1f), Size((m.front - m.rear - 2).toFloat(), 4f))
-                drawRect(nc, Offset(m.rear + 5f, gy - 1f), Size((m.front - m.rear - 10).toFloat(), 1f))
+                val color = if (m.pack) Color(NEON_COLORS[k.coerceAtLeast(0) % NEON_COLORS.size]) else Color(0xFF00E5FF)
+                neonLight(shapeOf(body, w, h), m.rear.toInt(), m.front.toInt(), dy, gy, color, 0.85f + 0.15f * sin(t * 3f), m.wx, m.d)
             }
             // ---- reflexo da carroceria no asfalto (só carros com motorista)
             if (Gfx.high && driver != null) withTransform({ scale(1f, -0.45f, Offset(0f, gy)) }) { bodyImg(body, w, h, 0, dy, 0.2f) }
@@ -536,24 +528,7 @@ fun DrawScope.drawVeh(
                     drawRect(Color.White.copy(alpha = 0.85f * (1f - kotlin.math.abs(p - 0.5f) * 1.6f).coerceIn(0f, 1f)), Offset(sx, sy), Size(1f, 1f))
                 }
             }
-            if ("parachoque" in tuning && m.pack) {
-                // pack: lábio dianteiro escuro com friso vermelho e difusor traseiro (escala menor, acompanha a lataria)
-                drawRect(Color(0xFF1B1B1B), Offset(m.front - 4f, bt + 1f), Size(6f, 3f))
-                drawRect(Color(0xFF424242), Offset(m.front - 3f, bt + 2f), Size(1f, 1f))
-                drawRect(Color(0xFFD32F2F), Offset(m.front - 4f, bt + 4f), Size(6f, 1f))
-                drawRect(Color(0xFF1B1B1B), Offset(m.rear - 1f, bt + 1f), Size(5f, 3f))
-            }
-            if ("parachoque" in tuning && !m.pack) {
-                // dianteiro: lábio inferior escuro com friso vermelho + entradas de ar; traseiro: difusor
-                drawRect(Color(0xFF1B1B1B), Offset(m.front - 6f, bt), Size(8f, 4f))
-                drawRect(Color(0xFF424242), Offset(m.front - 6f, bt + 1f), Size(1f, 2f))
-                drawRect(Color(0xFF424242), Offset(m.front - 3f, bt + 1f), Size(1f, 2f))
-                drawRect(Color(0xFFD32F2F), Offset(m.front - 6f, bt + 4f), Size(8f, 1f))
-                drawRect(Color(0xFF1B1B1B), Offset(m.front - 5f, bt + 5f), Size(6f, 1f))
-                drawRect(Color(0xFF1B1B1B), Offset(m.rear - 3f, bt), Size(7f, 4f))
-                drawRect(Color(0xFF424242), Offset(m.rear - 3f, bt + 4f), Size(7f, 1f))
-                drawRect(Color(0xFF1B1B1B), Offset(m.rear - 2f, bt + 5f), Size(5f, 1f))
-            }
+            if ("parachoque" in tuning) bodyKit(shapeOf(body, w, h), m.rear.toInt(), m.front.toInt(), dy, paintColor, m.wx, m.d)
             if ("farol" in tuning && m.pack && m.headRect.size >= 4) {
                 // pack: farol do pack de tunagem (lente azul) esticado na caixa do farol + brilho
                 val hrx = m.headRect[0] - 1
@@ -579,26 +554,7 @@ fun DrawScope.drawVeh(
                 drawRect(Color(0xFFFFFFFF), Offset(hrx + hrw - 1f, hry + 1f), Size(1f, max(1f, hrh - 1f)))
                 glow(Offset(hrx + hrw, hry + hrh / 2f), 6f, Color(0xFF40C4FF).copy(alpha = 0.55f))
             }
-            if ("aerofolio" in tuning && m.pack) {
-                // pack: aerofólio do pack de tunagem (6 desenhos, 3 tamanhos conforme o comprimento do carro)
-                val len = m.front - m.rear
-                val sz = intArrayOf(11, 14, 17).minByOrNull { kotlin.math.abs(it - 0.21f * len) } ?: 14
-                val sp = set.part("spoil${k % 6}_$sz")
-                if (sp != null) {
-                    img(sp, 0, 0, sp.width, sp.height, m.rear - 1, m.wing[1] + dy - sp.height + 2)
-                }
-            }
-            if ("aerofolio" in tuning && !m.pack) {
-                val wx = m.wing[0].toFloat()
-                val wy = (m.wing[1] + dy).toFloat()
-                val dk = Color(0xFF1B1B1B)
-                drawRect(dk, Offset(wx + 1f, wy - 3f), Size(1f, 4f))
-                drawRect(dk, Offset(wx + 6f, wy - 3f), Size(1f, 4f))
-                drawRect(dk, Offset(wx - 1f, wy - 5f), Size(10f, 2f))
-                drawRect(Color(0xFF6B6F76), Offset(wx - 1f, wy - 5f), Size(10f, 1f))
-                drawRect(paintColor, Offset(wx - 1f, wy - 7f), Size(1f, 3f))
-                drawRect(paintColor, Offset(wx + 8f, wy - 7f), Size(1f, 3f))
-            }
+            if ("aerofolio" in tuning && !(m.pack && PACK_KIND[k] == "super")) spoiler(shapeOf(body, w, h), m.rear.toInt(), m.front.toInt(), dy, paintColor, m.pack && PACK_KIND[k] == "hatch")
             if (("escape" in tuning || "turbo" in tuning) && m.pack) {
                 // pack: ponteira/escapamento do pack de tunagem + fumacinha
                 val tw = if (m.front - m.rear < 62) 7 else 10

@@ -79,21 +79,28 @@ fun InvBagButton(onClick: () -> Unit) {
 
 @Composable
 private fun InvHeader(text: String) {
-    Text(text, Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 4.dp), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+    Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Spacer(Modifier.size(6.dp, 18.dp).background(HudYellow))
+        Text(text, Modifier.padding(start = 8.dp), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = HudYellow)
+    }
 }
 
 @Composable
 private fun InvRow(title: String, sub: String, trailing: (@Composable () -> Unit)? = null) {
+    // o desenho acompanha o que a chave abre
+    val icon = when {
+        trailing != null -> "carro"
+        "casa" in sub.lowercase() || "Aluguel" in sub || "Pronta" in sub || "obras" in sub -> "casa"
+        else -> "trabalho"
+    }
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 3.dp)
-            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(10.dp)).padding(10.dp),
+        Modifier.fillMaxWidth().padding(vertical = 3.dp).background(Color(0xFF20252E), HudShape).border(1.dp, HudLine, HudShape).padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val keyCol = MaterialTheme.colorScheme.onSurfaceVariant
-        Canvas(Modifier.size(30.dp)) { drawKey(keyCol) }
+        Column(Modifier.background(Color(0xFF12151B), HudShape).padding(6.dp)) { GameIcon(icon, 34.dp) }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text(title, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             if (sub.isNotEmpty()) Text(sub, fontSize = 12.sp)
         }
         if (trailing != null) trailing()
@@ -102,20 +109,20 @@ private fun InvRow(title: String, sub: String, trailing: (@Composable () -> Unit
 
 @Composable
 private fun InvPlain(title: String, sub: String) {
-    Column(
-        Modifier.fillMaxWidth().padding(vertical = 3.dp)
-            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(10.dp)).padding(10.dp),
-    ) {
-        Text(title, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+    Column(Modifier.fillMaxWidth().padding(vertical = 3.dp).background(Color(0xFF20252E), HudShape).border(1.dp, HudLine, HudShape).padding(10.dp)) {
+        Text(title, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         if (sub.isNotEmpty()) Text(sub, fontSize = 12.sp)
     }
 }
 
 @Composable
 private fun InvBar(label: String, value: Double) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Text("$label  ${value.toInt()}%", fontSize = 12.sp)
-        LinearProgressIndicator(progress = { (value / 100.0).toFloat().coerceIn(0f, 1f) }, Modifier.fillMaxWidth().height(8.dp))
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        GameIcon(if (label.startsWith("Fome")) "fome" else if (label.startsWith("Sede")) "sede" else "sono", 30.dp)
+        Column(Modifier.weight(1f).padding(start = 10.dp)) {
+            Text("$label  ${value.toInt()}%", fontSize = 12.sp)
+            LinearProgressIndicator(progress = { (value / 100.0).toFloat().coerceIn(0f, 1f) }, Modifier.fillMaxWidth().height(10.dp))
+        }
     }
 }
 
@@ -146,18 +153,12 @@ fun InventoryDialog(
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-                Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Canvas(Modifier.size(34.dp)) { drawBag(Color(0xFFC8935A), Color(0xFF4E2F14)) }
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Mochila de ${me.name}", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        Text("$keyCount chaves • ${brl(g.money)}", fontSize = 12.sp)
-                    }
-                    TextButton(onClick = onClose) { Text("Fechar") }
-                }
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    tabs.forEachIndexed { i, n ->
-                        FilterChip(selected = tab == i, onClick = { tab = i }, label = { Text(n, fontSize = 13.sp) })
+                Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GameHeader("Mochila de ${me.name}", "$keyCount chaves • ${brl(g.money)}", onClose)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        tabs.forEachIndexed { i, n ->
+                            HudTile(listOf("mochila", "garagem", "resumo")[i], n, active = tab == i) { tab = i }
+                        }
                     }
                 }
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp)) {

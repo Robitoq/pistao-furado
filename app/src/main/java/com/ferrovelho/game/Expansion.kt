@@ -349,13 +349,7 @@ fun FullDialog(title: String, g: GameState, onClose: () -> Unit, body: @Composab
                 Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text("${g.dateText()}  •  ${brl(g.money)}", fontSize = 11.sp)
-                    }
-                    TextButton(onClick = onClose) { Text("Sair") }
-                }
+                GameHeader(title, "${g.dateText()}  •  ${brl(g.money)}", onClose)
                 Column(
                     Modifier.weight(1f).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp),

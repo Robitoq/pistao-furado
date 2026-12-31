@@ -114,24 +114,6 @@ class EngineSound {
     fun release() = stop()
 }
 
-@Composable
-fun CarPickDialog(g: GameState, onPick: (Int) -> Unit, onClose: () -> Unit) {
-    Dialog(onDismissRequest = onClose) {
-        Card {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Qual carro vai dirigir?", fontWeight = FontWeight.Bold)
-                if (g.garage.isEmpty()) Text("Sua garagem está vazia. Compre um carro num ferro-velho primeiro.", fontSize = 13.sp)
-                g.garage.forEach { car ->
-                    OutlinedButton(onClick = { onPick(car.id) }, modifier = Modifier.fillMaxWidth()) {
-                        Text("${CATALOG[car.model].fullName} ${car.year} • ${(carStreetSpeed(car) * 0.5f).toInt()} km/h", fontSize = 13.sp)
-                    }
-                }
-                TextButton(onClick = onClose) { Text("Cancelar") }
-            }
-        }
-    }
-}
-
 // ------------------------------------------------------------ arrancada
 
 private enum class DragStage { SETUP, LIGHTS, RACE, RESULT }

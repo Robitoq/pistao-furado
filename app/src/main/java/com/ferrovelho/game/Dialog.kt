@@ -52,24 +52,20 @@ private val F_NAMES = listOf("Mariana", "Fernanda", "Dona Cida", "Juliana", "Pat
 
 @Composable
 fun PixelPerson(look: BuyerLook, modifier: Modifier) {
+    fun near(list: List<Color>, c: Color) = list.indices.minByOrNull {
+        val a = list[it]
+        (a.red - c.red) * (a.red - c.red) + (a.green - c.green) * (a.green - c.green) + (a.blue - c.blue) * (a.blue - c.blue)
+    } ?: 0
+    val full = Look(
+        look.female, near(CSKIN, look.skin), if (look.female) 1 else 0, near(CHAIR, look.hair),
+        if (look.female) 0 else 3, near(CTOP, look.shirt), 0, near(CBOT, look.pants), 0, false,
+    )
     Canvas(modifier) {
-        val rows = if (look.female) WOMAN else MAN
-        val cw = size.width / 8f
-        val ch = size.height / rows.size
-        rows.forEachIndexed { y, row ->
-            row.forEachIndexed { x, c ->
-                val col = when (c) {
-                    'h' -> look.hair
-                    's' -> look.skin
-                    'e' -> Color(0xFF212121)
-                    'c' -> look.shirt
-                    'p' -> look.pants
-                    'o' -> Color(0xFF3E2723)
-                    else -> null
-                }
-                if (col != null) drawRect(col, Offset(x * cw, y * ch), Size(cw + 0.5f, ch + 0.5f))
-            }
-        }
+        val round = androidx.compose.ui.geometry.CornerRadius(size.width * 0.14f)
+        drawRoundRect(Color(0xFF3E6C86), cornerRadius = round)
+        drawRoundRect(HudYellow, cornerRadius = round, style = androidx.compose.ui.graphics.drawscope.Stroke(size.width * 0.05f))
+        val c = minOf(size.width / 16f, size.height / 30f)
+        drawChar(full, (size.width - 12f * c) / 2f, (size.height - 25f * c) / 2f, c, false, 0f, 0f)
     }
 }
 

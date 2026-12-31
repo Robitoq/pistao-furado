@@ -719,6 +719,20 @@ private fun CityWorld(g: GameState, me: PlayerProfile, spr: CitySprites, prefs: 
     val nearProp by remember { derivedStateOf { PROP_X.indexOfFirst { abs(px - it) < 45f } } }
     var bizDlg by remember { mutableStateOf<Int?>(null) }
     var driveId by remember { mutableStateOf<Int?>(null) }
+    // combustível: dirigir o próprio carro gasta o tanque; sem gasolina o personagem desce
+    val fuelCtx = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(driveId) {
+        if (driveId == null) return@LaunchedEffect
+        val tank = fuelCtx.getSharedPreferences("eventos", android.content.Context.MODE_PRIVATE)
+        var last = px
+        while (driveId != null) {
+            val left = (tank.getFloat("tanque", 100f) - abs(px - last) / 400f).coerceAtLeast(0f)
+            last = px
+            tank.edit().putFloat("tanque", left).apply()
+            if (left <= 0f) { driveId = null; g.message = "Acabou a gasolina! Abasteça no posto, em Eventos." }
+            kotlinx.coroutines.delay(500)
+        }
+    }
     var zoneDlg by remember { mutableStateOf<Int?>(null) }
     var busDlg by remember { mutableStateOf(false) }
     var lojaDlg by remember { mutableStateOf<Int?>(null) }
@@ -757,6 +771,7 @@ private fun CityWorld(g: GameState, me: PlayerProfile, spr: CitySprites, prefs: 
     val nearBank by remember { derivedStateOf { abs(px - BANK_X) < 55f } }
     val nearBar by remember { derivedStateOf { abs(px - BAR_X) < 55f } }
     val nearVenda by remember { derivedStateOf { abs(px - VENDA_X) < 50f } }
+    var eventsDlg by remember { mutableStateOf(false) }
     var pharmaDlg by remember { mutableStateOf(false) }
     var dealerDlg by remember { mutableStateOf(false) }
     val nearPharma by remember { derivedStateOf { abs(px - PHARMA_X) < 45f } }
@@ -771,7 +786,7 @@ private fun CityWorld(g: GameState, me: PlayerProfile, spr: CitySprites, prefs: 
     }
 
     // true enquanto alguma janela/cena está aberta (o personagem não anda)
-    fun isBusy() = talk != null || taxi || barberDlg || pharmaDlg || dealerDlg || meetDlg || homeDlg || sleeping || lateAsk || garageDlg || zoneDlg != null || lojaDlg != null || driveDlg || dragDlg || garageListDlg || summaryDlg || jobDlg || propDlg != null || busDlg || clubInside || propInside != null || bizDlg != null || shopDlg != null || chatPed != null || bankDlg || roupaDlg || lotDlg != null || loveDlg || tripDlg != null || barDlg || vendaDlg
+    fun isBusy() = talk != null || taxi || barberDlg || eventsDlg || pharmaDlg || dealerDlg || meetDlg || homeDlg || sleeping || lateAsk || garageDlg || zoneDlg != null || lojaDlg != null || driveDlg || dragDlg || garageListDlg || summaryDlg || jobDlg || propDlg != null || busDlg || clubInside || propInside != null || bizDlg != null || shopDlg != null || chatPed != null || bankDlg || roupaDlg || lotDlg != null || loveDlg || tripDlg != null || barDlg || vendaDlg
 
     /** Táxi pra casa: se for de noite, já vai dormir. Sem dinheiro, o motorista leva mesmo assim. */
     fun rideHome() {
@@ -1444,6 +1459,7 @@ private fun CityWorld(g: GameState, me: PlayerProfile, spr: CitySprites, prefs: 
                     bubble(paint, line, wx, if (sayNow != null) 70f else 84f, cam, s)
                 }
             }
+            rain(g.day, (System.nanoTime() % 100_000_000_000L) / 1e9f)
         }
         Column(Modifier.align(Alignment.TopCenter)) {
             TopHud(g)
@@ -1526,6 +1542,7 @@ private fun CityWorld(g: GameState, me: PlayerProfile, spr: CitySprites, prefs: 
             HudTile(if (run) "correndo" else "andando", if (run) "Correndo" else "Andando", active = run) { run = !run }
             HudTile("amor", "Amor") { loveDlg = true }
             HudTile("resumo", "Resumo") { summaryDlg = true }
+            HudTile("local", "Eventos") { eventsDlg = true }
         }
     }
 
@@ -1571,6 +1588,7 @@ private fun CityWorld(g: GameState, me: PlayerProfile, spr: CitySprites, prefs: 
     if (vendaDlg) RuralShopDialog(g, "🧺 Venda da Dona Cida", VENDA_MENU_ITEMS, ruralVendaOpen(g.minutes), "6h às 19h", false) { vendaDlg = false }
     if (loveDlg) RelationshipDialog(g, prefs, me, onGo = { trip -> loveDlg = false; tripDlg = trip }) { loveDlg = false }
     tripDlg?.let { tr -> InteriorDialog(g, tr.room, storeIdx = tr.storeIdx, companions = tr.companions) { tripDlg = null } }
+    if (eventsDlg) EventsDialog(g) { eventsDlg = false }
     if (pharmaDlg) PharmacyDialog(g) { pharmaDlg = false }
     if (dealerDlg) DealerDialog(g) { dealerDlg = false }
     if (barberDlg) BarberDialog(g, me, onBuy = onLook) { barberDlg = false }

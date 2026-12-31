@@ -258,18 +258,26 @@ fun SummaryScreen(g: GameState, onReset: () -> Unit) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("Resumo", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Text(g.dateText())
-        Text("Dia: ${g.day}")
-        SectionTitle("Mercado (últimos 30 dias)")
-        MarketChart(g.history)
-        Cat.values().forEach { c ->
-            Text("${c.label}: ${(g.marketFor(c) * 100).roundToInt()}%", fontSize = 13.sp)
+        GameCard("Hoje") {
+            Text("Dia ${g.day}, ${g.dateText()}")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatBox("Dinheiro", brl(g.money), Modifier.weight(1f))
+                StatBox("Vendidos", "${g.sold}", Modifier.weight(1f))
+                StatBox("Lucro", brl(g.totalProfit), Modifier.weight(1f))
+            }
         }
-        Text("Dinheiro: ${brl(g.money)}")
-        Text("Carros vendidos: ${g.sold}")
-        Text("Lucro total: ${brl(g.totalProfit)}", color = if (g.totalProfit >= 0) GREEN else RED)
-        Text("Modelos no catálogo: ${CATALOG.size}")
+        GameCard("Mercado") {
+            MarketChart(g.history)
+            Cat.values().forEach { c ->
+                val v = g.marketFor(c).toFloat()
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(c.label, Modifier.width(90.dp), fontSize = 13.sp)
+                    LinearProgressIndicator(progress = { (v / 1.5f).coerceIn(0f, 1f) }, modifier = Modifier.weight(1f).height(10.dp))
+                    Text("${(v * 100).roundToInt()}%", Modifier.width(52.dp).padding(start = 8.dp), fontSize = 13.sp)
+                }
+            }
+            Text("Modelos no catálogo: ${CATALOG.size}", fontSize = 12.sp)
+        }
 
         SectionTitle("Como jogar")
         Text(

@@ -22,19 +22,19 @@ private val GameColors = darkColorScheme(
     tertiary = Color(0xFFFFB86B), onTertiary = Color(0xFF442700),
     error = Color(0xFFFF6B7A),
     background = Color(0xFF0D0E13), onBackground = Color(0xFFE8E9F0),
-    surface = Color(0xFF13151C), onSurface = Color(0xFFE8E9F0),
-    surfaceVariant = Color(0xFF232733), onSurfaceVariant = Color(0xFFB4B8CC),
+    surface = Color(0xFF151920), onSurface = Color(0xFFE8E9F0),
+    surfaceVariant = Color(0xFF262C36), onSurfaceVariant = Color(0xFFB4B8CC),
     surfaceContainerLowest = Color(0xFF0A0B0F), surfaceContainerLow = Color(0xFF161820),
-    surfaceContainer = Color(0xFF1B1E27), surfaceContainerHigh = Color(0xFF222633), surfaceContainerHighest = Color(0xFF2A2F3E),
-    outline = Color(0xFF4B516A), outlineVariant = Color(0xFF2F3447),
+    surfaceContainer = Color(0xFF1B1E27), surfaceContainerHigh = Color(0xFF252B35), surfaceContainerHighest = Color(0xFF2A2F3E),
+    outline = Color(0xFFC99A2E), outlineVariant = Color(0xFF2F3447),
 )
 
 private val GameShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp), small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(18.dp), large = RoundedCornerShape(24.dp), extraLarge = RoundedCornerShape(32.dp),
+    extraSmall = RoundedCornerShape(4.dp), small = RoundedCornerShape(6.dp),
+    medium = RoundedCornerShape(8.dp), large = RoundedCornerShape(10.dp), extraLarge = RoundedCornerShape(12.dp),
 )
 
-private val Sans = FontFamily.SansSerif
+private val Sans = FontFamily(androidx.compose.ui.text.font.Font(R.font.pixel))
 private val GameType = Typography(
     headlineLarge = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Bold, fontSize = 28.sp, letterSpacing = (-0.5).sp),
     headlineMedium = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Bold, fontSize = 24.sp, letterSpacing = (-0.4).sp),

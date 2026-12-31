@@ -426,6 +426,8 @@ class GameState(context: Context) {
         val mid = if (hi == Int.MAX_VALUE) lo else (lo + hi) / 2
         val pool = CATALOG.indices.filter { CATALOG[it].base in lo..hi }
             .ifEmpty { CATALOG.indices.sortedBy { abs(CATALOG[it].base - mid) }.take(6) }
+            // modelos com desenho próprio (brasileiros e luxo) aparecem 4x mais
+            .flatMap { i -> List(if (CATALOG[i].body.pk >= 0) 4 else 1) { i } }
         List(n) {
             val mi = pool[rnd.nextInt(pool.size)]
             val m = CATALOG[mi]
@@ -463,6 +465,32 @@ class GameState(context: Context) {
         garage = garage + OwnedCar(nextId++, model, CATALOG[model].to, color, List(5) { 100 }, emptyList(), price)
         message = "Comprou um ${CATALOG[model].fullName} zero!"
         save()
+    }
+
+    fun deliver(carId: Int, pay: Int): Boolean {
+        if (garage.none { it.id == carId }) return false
+        garage = garage.filter { it.id != carId }
+        money += pay
+        sold += 1
+        tick(30); save()
+        return true
+    }
+
+    fun winCar(model: Int, year: Int, color: Int, cond: List<Int>, price: Int): Boolean {
+        if (garage.size >= slots) { message = "Garagem cheia!"; return false }
+        if (price > money) return false
+        money -= price
+        garage = garage + OwnedCar(nextId++, model, year, color, cond, emptyList(), price)
+        tick(60); save()
+        return true
+    }
+
+    fun wash(carId: Int): Boolean {
+        if (money < 80) return false
+        money -= 80
+        garage = garage.map { c -> if (c.id != carId) c else c.copy(cond = c.cond.mapIndexed { i, v -> if (i == 1 || i == 3) minOf(100, v + 3) else v }) }
+        tick(20); save()
+        return true
     }
 
     fun buySlot() {

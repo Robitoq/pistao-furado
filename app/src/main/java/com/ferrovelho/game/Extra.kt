@@ -2,6 +2,11 @@ package com.ferrovelho.game
 
 import android.graphics.Paint
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -57,6 +62,17 @@ fun DrawScope.drawExtras(g: GameState, cam: Float, s: Float, p: Paint) {
     r(0xFFFFC233, x - 34f, 64f, 4f, 50f); r(0xFFFFC233, x + 34f, 64f, 4f, 50f)             // elevador
     r(0xFFC62828, x - 108f, 92f, 24f, 22f); r(0xFF222222, x - 105f, 86f, 12f, 6f)          // caixa
     label(p, "MECÂNICA", x, 58f, cam, s, 7f, 0xFFFFFFFF.toInt())
+    val now = System.nanoTime() / 1_000_000L
+    if (now % 2400L < 900L) {
+        val origin = Offset((x + 24f - cam) * s, 100f * s)
+        drawCircle(Color(0x66FFE9A8), 5f * s, origin)
+        for (i in 0 until 14) {
+            val age = ((now + i * 67L) % 450L) / 450f
+            val vx = ((i * 37 % 21) - 10) * 1.3f
+            val at = Offset(origin.x + vx * age * s, origin.y + (-14f * age + 30f * age * age) * s)
+            drawRect(if (i % 3 == 0) Color.White else Color(0xFFFFB02E), at, Size(s, s), alpha = 1f - age)
+        }
+    }
 }
 
 /** Farmácia: balcão, prateleiras de remédios e itens que recuperam o personagem. */
@@ -97,8 +113,14 @@ fun DealerDialog(g: GameState, onClose: () -> Unit) {
     val set = remember { CitySprites.get(ctx).veh }
     var model by remember { mutableIntStateOf(0) }
     var color by remember { mutableIntStateOf(0) }
-    val order = remember { CATALOG.indices.sortedBy { CATALOG[it].base } }
-    val mi = order[model]
+    var tab by remember { mutableIntStateOf(0) }
+    val order = remember(tab) {
+        CATALOG.indices.filter {
+            val c = CATALOG[it]
+            c.body.pk >= 0 && when (tab) { 0 -> c.base < 250000; else -> c.base >= 250000 }
+        }.sortedBy { CATALOG[it].base }
+    }
+    val mi = order[model.coerceAtMost(order.lastIndex)]
     val car = CATALOG[mi]
     val price = car.base + car.base / 10
     FullDialog("Concessionária", g, onClose) {
@@ -112,6 +134,9 @@ fun DealerDialog(g: GameState, onClose: () -> Unit) {
                 drawVeh(set, carSpriteFor(car.body), Color(PAINTS[color].second), emptyList(), List(5) { 100 }, 0f, null, 0f, 0f)
             }
         }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Nacionais e populares", "Luxo").forEachIndexed { i, n -> FilterChip(tab == i, { tab = i; model = 0 }, { Text(n) }) }
+        }
         Text("${car.fullName} ${car.to}", fontSize = 20.sp)
         Text("${brl(price)}, zero quilômetro", fontSize = 15.sp, color = MaterialTheme.colorScheme.primary)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -121,5 +146,38 @@ fun DealerDialog(g: GameState, onClose: () -> Unit) {
         OutlinedButton({ color = (color + 1) % PAINTS.size }, Modifier.fillMaxWidth()) { Text("Trocar cor") }
         if (g.message.isNotEmpty()) Text(g.message, fontSize = 13.sp)
         Button({ g.buyNew(mi, color, price) }, Modifier.fillMaxWidth(), enabled = g.money >= price) { Text(if (g.money >= price) "Comprar" else "Falta dinheiro") }
+    }
+}
+
+/** Escolha do carro para dirigir: cada um aparece desenhado, com a velocidade. */
+@Composable
+fun CarPickDialog(g: GameState, onPick: (Int) -> Unit, onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    val set = remember { CitySprites.get(ctx).veh }
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
+        Column(Modifier.padding(4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            GameHeader("Qual carro vai dirigir?", "Garagem: ${g.garage.size} de ${g.slots}", onClose)
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = 460.dp).background(HudBg, HudShape).verticalScroll(rememberScrollState()).padding(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (g.garage.isEmpty()) {
+                    GameIcon("garagem", 72.dp)
+                    Text("Sua garagem está vazia. Compre um carro num ferro-velho ou na concessionária.", color = HudText)
+                }
+                g.garage.forEach { car ->
+                    Column(Modifier.fillMaxWidth().border(1.dp, HudLine, HudShape).clickable { onPick(car.id) }.padding(8.dp)) {
+                        Canvas(Modifier.fillMaxWidth().height(90.dp)) {
+                            val k = size.height / 30f
+                            withTransform({ translate((size.width - 62f * k) / 2f, 3f * k); scale(k, k, Offset.Zero) }) {
+                                drawVeh(set, carSpriteFor(CATALOG[car.model].body), Color(PAINTS[car.color].second), car.tuning, car.cond, 0f, null, 0f, 0f)
+                            }
+                        }
+                        Text("${CATALOG[car.model].fullName} ${car.year}", fontSize = 15.sp, color = HudText)
+                        Text("${(carStreetSpeed(car) * 0.5f).toInt()} km/h • toque para dirigir", fontSize = 11.sp, color = HudYellow)
+                    }
+                }
+            }
+        }
     }
 }

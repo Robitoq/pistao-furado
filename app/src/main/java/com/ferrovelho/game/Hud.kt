@@ -118,3 +118,44 @@ fun RowScope.HudTile(icon: String, label: String, active: Boolean = false, enabl
         Text(label, fontSize = 9.sp, color = HudText, maxLines = 1)
     }
 }
+
+/** Faixa de título das janelas, com listras de oficina. */
+@Composable
+fun GameHeader(title: String, sub: String, onClose: () -> Unit) {
+    Column(Modifier.fillMaxWidth().background(Color(0xFF20252E), HudShape).border(2.dp, HudYellow, HudShape)) {
+        Row(Modifier.padding(start = 12.dp, end = 4.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = HudYellow)
+                Text(sub, fontSize = 11.sp, color = HudText)
+            }
+            androidx.compose.material3.TextButton(onClick = onClose) { Text("X", fontSize = 20.sp) }
+        }
+        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp).height(5.dp)) {
+            var x = 0f
+            while (x < size.width - size.height * 2) {
+                drawLine(HudYellow, androidx.compose.ui.geometry.Offset(x, size.height), androidx.compose.ui.geometry.Offset(x + size.height, 0f), size.height)
+                x += size.height * 3
+            }
+        }
+    }
+}
+
+/** Painel com título usado dentro das janelas. */
+@Composable
+fun GameCard(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().background(Color(0xFF20252E), HudShape).border(1.dp, HudLine, HudShape).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = HudYellow)
+        content()
+    }
+}
+
+@Composable
+fun StatBox(label: String, value: String, modifier: Modifier) {
+    Column(modifier.background(Color(0xFF12151B), HudShape).padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = HudText, maxLines = 1)
+        Text(label, fontSize = 10.sp, color = HudYellow)
+    }
+}
