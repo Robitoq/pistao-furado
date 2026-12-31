@@ -105,7 +105,11 @@ def find_wheels(rgb, mask, kind, lux):
             if abs(r1 - r2) <= 1 and abs(y1 - y2) <= 2 and abs(x1 - x2) > 3.0 * min(r1, r2):
                 if s1 + s2 > ps: ps, pair = s1 + s2, ((x1, y1, r1), (x2, y2, r2))
     if pair is None:
-        pair = tuple((x, y, r) for _, x, y, r in top[:2])
+        # não achou par: fica com a melhor roda e procura a outra do lado oposto (nunca as duas no mesmo lugar)
+        _, x1, y1, r1 = top[0]
+        other = [x for _, x, y, r in best if abs(x - x1) > 3.0 * r1 and abs(y - y1) <= 6]
+        x2 = other[0] if other else w - x1
+        pair = ((x1, y1, r1), (x2, y1, r1))
     pair = sorted(pair)
     # afina: usa o mesmo raio/linha de centro nas duas
     r = (pair[0][2] + pair[1][2]) / 2.0; cy = (pair[0][1] + pair[1][1]) / 2.0

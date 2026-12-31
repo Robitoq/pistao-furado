@@ -13,5 +13,6 @@ python3 packs_build.py $OUT/cut "$ASSET" x          # reduz, tira rodas, codific
 python3 packs_tuning.py $OUT/tun > /dev/null        # recorta cada peça de tunagem
 python3 packs_assets.py $OUT/tun "$ASSET"           # rodas esportivas/aerofólios/escapes/adesivos/faróis nos tamanhos do jogo
 python3 packs_kotlin.py $OUT/cut/metas.json $OUT/tun/index.json "$ASSET/tune.json" "$KT" > $OUT/body_enum.txt
+python3 packs_wheels.py "$ASSET"
 rm -f "$ASSET/tune.json"
 echo "ok: $(ls "$ASSET" | wc -l) arquivos em assets/packs"
