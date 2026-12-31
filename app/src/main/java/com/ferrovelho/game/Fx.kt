@@ -74,51 +74,20 @@ private fun colsOf(w: Float): Int = (w / 11f).toInt().coerceAtLeast(1)
 
 /** Monta o prédio por módulos: térreo + N andares + telhado. */
 fun DrawScope.drawModBuilding(idx: Int, x: Float, w: Float, h: Float, cam: Float, s: Float) {
-    val wall = Color(WALLS[idx % WALLS.size])
-    val dark = Color(0x40000000)
-    val glass = Color(0xFF39556B)
-    val floors = floorsOf(h)
-    val cols = colsOf(w)
-    val cw = w / cols
+    val cols = colsOf(w); val floors = floorsOf(h); val cw = w / cols
     val base = 104f - GROUND_H
-    // térreo: porta, vitrine e toldo listrado
-    wr(wall, x, base, w, GROUND_H, cam, s)
-    wr(dark, x, base, w, GROUND_H, cam, s)
-    wr(Color(0xFF4E342E), x + 3f, 92f, 7f, 12f, cam, s)
-    wr(glass, x + 13f, 93f, (w - 16f).coerceAtLeast(0f), 8f, cam, s)
+    val top = base - floors * FLOOR_H
+    val wins = (0 until floors).flatMap { f -> (0 until cols).map { c ->
+        intArrayOf((c * cw + cw / 2f - 3f).toInt(), (10 + floors * FLOOR_H - (f + 1) * FLOOR_H + 2.5f).toInt(), 6, 6) } }
+    facade(x, w, top, 0f, WALLS[idx % WALLS.size], 0xFF6B5A55, 1, wins, cam, s)
+    wr(Color(0xFF39556B), x + 13f, 93f, (w - 16f).coerceAtLeast(0f), 8f, cam, s)
     var a = 0
     while (a * 4f < w) {
-        wr(if (a % 2 == 0) Color(0xFFE53935) else Color(0xFFF5F5F5), x + a * 4f, base + 1f, minOf(4f, w - a * 4f), 2.5f, cam, s)
+        val c = if (a % 2 == 0) Color(0xFFE53935) else Color(0xFFF5F5F5)
+        wr(c, x + a * 4f, base + 1f, minOf(4f, w - a * 4f), 3f, cam, s)
+        wr(c, x + a * 4f + 0.5f, base + 4f, minOf(3f, w - a * 4f), 1f, cam, s)
         a++
     }
-    ao(x, base + 3.5f, w, 5f, cam, s)   // sombra sob o toldo
-    // andares: o mesmo módulo de janela repetido, com 3 variações por prédio
-    for (f in 0 until floors) {
-        val y = base - (f + 1) * FLOOR_H
-        wr(wall, x, y, w, FLOOR_H, cam, s)
-        pbrWall(idx, x, y, w, FLOOR_H, cam, s)
-        wr(dark, x, y + FLOOR_H - 1f, w, 1f, cam, s)
-        for (c in 0 until cols) {
-            val wx = x + c * cw + cw / 2f - 3f
-            wr(Color(0xFFEDE7DA), wx - 0.7f, y + 1.8f, 7.4f, 7.4f, cam, s)
-            wr(glass, wx, y + 2.5f, 6f, 6f, cam, s)
-            wr(Color(0x66FFFFFF), wx + 0.6f, y + 3f, 1.4f, 3f, cam, s)
-            when (idx % 3) {
-                0 -> wr(Color(0xFF333333), wx - 1f, y + 8.5f, 8f, 0.8f, cam, s)   // sacada
-                1 -> wr(Color(0xFFEDE7DA), wx + 2.7f, y + 2.5f, 0.6f, 6f, cam, s)  // caixilho
-                else -> if ((c + f) % 3 == 0) wr(Color(0xFFB0BEC5), wx + 1f, y + 9f, 4f, 2f, cam, s) // ar-condicionado
-            }
-        }
-    }
-    // telhado
-    val top = base - floors * FLOOR_H
-    ao(x, top, w, 6f, cam, s)
-    ao(x, 97f, w, 7f, cam, s, down = false)
-    ao(x - 3f, 104f, w + 6f, 4f, cam, s)
-    wr(wall, x - 1f, top - 3f, w + 2f, 3f, cam, s)
-    wr(dark, x - 1f, top - 1f, w + 2f, 1f, cam, s)
-    if (idx % 2 == 0) wr(Color(0xFF1E88E5), x + w * 0.6f, top - 9f, 8f, 6f, cam, s)  // caixa d'água
-    else wr(Color(0xFF37474F), x + w * 0.3f, top - 11f, 0.8f, 8f, cam, s)           // antena
 }
 
 /** Noite: janelas acesas, vitrine e letreiro neon (desenhar por cima da escuridão). */

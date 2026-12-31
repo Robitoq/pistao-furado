@@ -52,17 +52,17 @@ private fun wheelPixel(x: Float, yIn: Float, rim: Rim, frame: Int, worn: Boolean
     }
     val r = sqrt(x * x + y * y)
     if (r > 1f) return -1
-    val lip = if (rim == Rim.MOTO) 0.74f else 0.70f
+    val lip = when (rim) { Rim.MOTO -> 0.74f; Rim.ESPORTIVA -> 0.82f; else -> 0.70f }   // esportiva = pneu de perfil baixo
     val light = if (-x - y > 0.35f) 1.12f else if (x + y > 0.45f) 0.74f else 0.92f
     if (r > lip) {
         // pneu: contorno, borracha e um brilho curto em cima
-        if (r > 0.88f) return 0x17131F
+        if (r > (if (rim == Rim.ESPORTIVA) 0.93f else 0.88f)) return 0x17131F
         return if (y < -0.45f && x < 0.3f) 0x3A3C46 else 0x23242B
     }
     var metal = when (rim) { Rim.ESPORTIVA -> 0xE8C15A; Rim.CLASSICA -> 0xE6E9EF; Rim.ACO -> 0x9AA1AD; else -> 0xC9CFD9 }
     if (worn) metal = tone(metal, 0.78f)
     if (rust) metal = if (((x * 9f).toInt() * 7 + (y * 9f).toInt() * 3) % 4 == 0) 0x6E3614 else 0xA8622F
-    if (r > lip - 0.13f) return tone(metal, light) // borda do aro
+    if (r > lip - (if (rim == Rim.ESPORTIVA) 0.08f else 0.13f)) return tone(metal, light) // borda do aro
     if (r < 0.17f) return tone(metal, if (r < 0.08f) 0.5f else 1.05f) // cubo
 
     val blur = frame == WHEEL_BLUR
@@ -76,7 +76,7 @@ private fun wheelPixel(x: Float, yIn: Float, rim: Rim, frame: Int, worn: Boolean
 
     val solid = when (rim) {
         Rim.LIGA -> abs(side) < 0.11f
-        Rim.ESPORTIVA -> abs(abs(side) - 0.085f) < 0.045f || r < 0.24f
+        Rim.ESPORTIVA -> abs(side) < 0.17f - r * 0.11f || r < 0.25f   // 5 raios que afinam
         Rim.MOTO -> abs(side) < 0.035f || r < 0.22f
         Rim.ACO, Rim.CLASSICA -> {
             val hr = 0.42f
@@ -92,7 +92,7 @@ private fun wheelPixel(x: Float, yIn: Float, rim: Rim, frame: Int, worn: Boolean
     }
     if (rim == Rim.MOTO) return -1 // vazado entre os raios
     // atrás dos raios: disco de freio e pinça (a pinça não gira)
-    if (x < -0.18f && abs(y) < 0.34f && r > 0.34f && r < 0.6f) return if (rim == Rim.ESPORTIVA) 0xD32F2F else 0x4A4F59
-    if (r < 0.54f) return tone(0x666C77, light)
+    if (x < -0.18f && abs(y) < 0.34f && r > 0.34f && r < 0.66f) return if (rim == Rim.ESPORTIVA) 0xD32F2F else 0x4A4F59
+    if (r < (if (rim == Rim.ESPORTIVA) 0.62f else 0.54f)) return tone(0x666C77, light)
     return 0x14151A
 }

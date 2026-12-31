@@ -43,14 +43,10 @@ fun DrawScope.drawProps(owned: Set<Int>, cam: Float, s: Float, t: Float, p: Pain
         val h = 18f + pr.floors * 12f
         val top = 104f - h
         wr(Color(0x33000000), x0, 101f, w, 3f, cam, s)
-        wr(Color(pr.wall), x0, top, w, h, cam, s)
-        wr(Color(pr.roof), x0 - 2f, top - 4f, w + 4f, 5f, cam, s)
-        for (f in 0 until pr.floors) for (k in 0..3) {
-            val lit = mine || (k + f + i) % 3 == 0
-            wr(if (lit) Color(0xFFFFE082) else Color(0xFF90CAF9), x0 + 6f + k * 14f, top + 6f + f * 12f, 8f, 7f, cam, s)
-        }
-        wr(Color(0xFF4E342E), pr.x - 5f, 104f - 14f, 10f, 14f, cam, s)
-        wr(Color(0xFFFFD54F), pr.x + 2f, 104f - 8f, 1.5f, 1.5f, cam, s)
+        val wins = (0 until pr.floors).flatMap { f -> (0..3).map { k -> intArrayOf(6 + k * 14, 10 + 6 + f * 12, 8, 7) } }
+        facade(x0, w, top, 0f, pr.wall, pr.roof, 1, wins, cam, s)
+        for (f in 0 until pr.floors) for (k in 0..3) if (mine || (k + f + i) % 3 == 0)
+            wr(Color(0x99FFE082), x0 + 6f + k * 14f, top + 6f + f * 12f, 8f, 7f, cam, s)
         // placa
         val bg = if (mine) Color(0xFF2E7D32) else Color(0xFFC62828)
         wr(Color(0xFF212121), pr.x - 23f, top - 16f, 46f, 11f, cam, s)

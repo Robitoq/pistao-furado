@@ -206,20 +206,20 @@ private fun genCity(spr: CitySprites): List<Item> {
         if (yx != null) { x = yx + 110f; continue }
         val d = districtAt(x)
         val roll = r.nextInt(100)
-        if (roll < d.tree) {
+        if (roll < d.tree / 3) {
             out.add(Item(1, r.nextInt(6), x + 10f)); out.add(Item(1, r.nextInt(6), x + 45f))
             if (r.nextBoolean()) out.add(Item(3, 3 + r.nextInt(3), x + 70f))   // placas de trânsito
             x += 100f
         } else if (roll < d.tree + d.house) {
             out.add(Item(13, r.nextInt(40), x))   // casa
-            x += 66f + r.nextInt(6, 22)
+            x += 66f + r.nextInt(3, 9)
         } else if (roll < d.tree + d.house + d.site) {
             out.add(Item(14, r.nextInt(100), x))  // obra com operários
             x += 108f + r.nextInt(8, 24)
         } else {
             val i = d.pool[r.nextInt(d.pool.size)]
             out.add(Item(0, i, x))
-            x += spr.bld[i].width + r.nextInt(4, 24)
+            x += spr.bld[i].width + r.nextInt(2, 8)
         }
     }
     var lx = 60f
@@ -516,40 +516,8 @@ private fun DrawScope.drawHome(cam: Float, s: Float, t: Float, night: Float, p: 
         val ph = (t * 0.5f + k * 0.33f) % 1f
         drawCircle(Color.White.copy(alpha = 0.5f * (1f - ph)), (1.6f + ph * 2.4f) * s, Offset((cx + 17.5f + ph * 4f - cam) * s, (33f - ph * 16f) * s))
     }
-    // paredes
-    wr(Color(0xFFF2E3C9), hx, 66f, 72f, 38f, cam, s)
-    wr(Color(0xFFD9C3A0), hx, 98f, 72f, 6f, cam, s)
-    wr(Color(0x14000000), hx, 66f, 72f, 3f, cam, s)
-    // telhado
-    val roof = Path().apply {
-        moveTo((hx - 6f - cam) * s, 66f * s)
-        lineTo((cx - cam) * s, 42f * s)
-        lineTo((hx + 78f - cam) * s, 66f * s)
-        close()
-    }
-    drawPath(roof, Color(0xFFB23A2E))
-    wr(Color(0xFF7F2A21), hx - 6f, 65f, 84f, 2.4f, cam, s)
-    // janelas
-    for (wx in listOf(hx + 7f, hx + 49f)) {
-        wr(Color(0xFF5D4037), wx - 1f, 75f, 18f, 16f, cam, s)
-        wr(lerp(Color(0xFF90CAF9), Color(0xFF2A3350), night), wx, 76f, 16f, 14f, cam, s)
-        wr(Color(0xFF5D4037), wx + 7.5f, 76f, 1f, 14f, cam, s)
-        wr(Color(0xFF5D4037), wx, 82.5f, 16f, 1f, cam, s)
-        wr(Color(0xFF8D6E63), wx - 2f, 91f, 20f, 2f, cam, s)
-    }
-    // porta e plaquinha
-    wr(Color(0xFF3E2723), cx - 7f, 79f, 14f, 25f, cam, s)
-    wr(Color(0xFF6D4C41), cx - 6f, 80f, 12f, 24f, cam, s)
-    wr(Color(0xFF5D4037), cx - 4f, 82f, 8f, 8f, cam, s)
-    wr(Color(0xFFFFD54F), cx + 3f, 92f, 1.4f, 1.4f, cam, s)
-    wr(Color(0xFF9E9E9E), cx - 10f, 102.5f, 20f, 1.5f, cam, s)
+    facade(hx, 72f, 66f, 24f, 0xFFF2E3C9, 0xFFB23A2E, 0, listOf(intArrayOf(7, 76 - 32, 16, 14), intArrayOf(49, 76 - 32, 16, 14)), cam, s)
     label(p, "CASA", cx, 76.5f, cam, s, 5.5f, 0xFF5D4037.toInt())
-    // arbustos com flor e caixa de correio
-    wr(Color(0xFF2E7D32), hx - 8f, 97f, 9f, 7f, cam, s)
-    wr(Color(0xFF43A047), hx - 6f, 95f, 5f, 4f, cam, s)
-    wr(Color(0xFFE91E63), hx - 5f, 97f, 1.2f, 1.2f, cam, s)
-    wr(Color(0xFF2E7D32), hx + 71f, 97f, 9f, 7f, cam, s)
-    wr(Color(0xFFFFEB3B), hx + 75f, 96f, 1.2f, 1.2f, cam, s)
     wr(Color(0xFF5D4037), cx + 49f, 95f, 1.2f, 9f, cam, s)
     wr(Color(0xFFC62828), cx + 46.5f, 91f, 6.5f, 4.5f, cam, s)
 }
@@ -970,39 +938,17 @@ private fun CityWorld(g: GameState, me: PlayerProfile, spr: CitySprites, prefs: 
             val lotClock = lotNow(g)
 
             // prédios do fundo: larguras/alturas irregulares, antena, caixa d'água e janelas (algumas acesas)
-            fun skyline(dx: Float = 0f, a: Float = 1f) {
+            fun skyline() {
                 val skyK = skyScale(cam + VIEW_W / 2f)
                 for (layer in 0..1) {
                     val par = if (layer == 0) 0.3f else 0.5f
-                    val step = if (layer == 0) 52f else 36f
-                    val fc = cam * par - dx * (1f - par)
-                    val baseCol = if (layer == 0) Color(0xFFBBD0E4) else Color(0xFF9DB7CC)
+                    val step = if (layer == 0) 34f else 28f
+                    val fc = cam * par
                     var i0 = (fc / step).toInt() - 1
                     while (i0 * step < fc + VIEW_W + step) {
                         val h1 = hsh(i0 * 7 + layer * 1000 + 3)
-                        val bw = step - 5f - (h1 % 9)
-                        val bx = i0 * step + (h1 / 9 % 6)
-                        val hh = (((if (layer == 0) 48f else 30f) + (h1 / 53 % 56)) * skyK).coerceAtMost(108f)
-                        val x0 = bx - fc
-                        if (x0 + cam < 0f) { i0++; continue }
-                        val top = 104f - hh
-                        val col = lerp(baseCol, Color(0xFF8FA3B8), ((h1 / 7) % 3) * 0.12f)
-                        drawRect(col, Offset(x0 * s, oy + top * s), Size(bw * s, hh * s), alpha = a)
-                        if (a < 1f) { i0++; continue }   // passes de desfoque só desenham a silhueta
-                        when ((h1 / 3) % 5) {
-                            0 -> drawRect(col, Offset((x0 + bw * 0.3f) * s, oy + (top - 5f) * s), Size(bw * 0.4f * s, 5f * s))
-                            1 -> drawRect(col, Offset((x0 + bw * 0.6f) * s, oy + (top - 9f) * s), Size(0.8f * s, 9f * s))
-                            else -> {}
-                        }
-                        val cols = (bw / 6f).toInt()
-                        val rows = ((hh - 6f) / 7f).toInt()
-                        for (cx in 0 until cols) for (ry in 0 until rows) {
-                            val on = hsh(i0 * 131 + cx * 17 + ry * 29 + layer * 7) % 100 < 36
-                            val wpx = (x0 + 2f + cx * 6f) * s
-                            val wpy = oy + (top + 3f + ry * 7f) * s
-                            drawRect(Color(0x22000000), Offset(wpx, wpy), Size(3f * s, 3.5f * s))
-                            if (on && night > 0.05f) drawRect(Color(0xFFFFE08A).copy(alpha = night), Offset(wpx, wpy), Size(3f * s, 3.5f * s))
-                        }
+                        val hh = (((if (layer == 0) 52f else 30f) + (h1 / 53 % 46)) * skyK).coerceAtMost(108f)
+                        backTower(h1 / 7 % 24, i0 * step - fc, 104f - hh, step - 2f - (h1 % 4), hh, oy, s, night)
                         i0++
                     }
                 }
@@ -1040,15 +986,6 @@ private fun CityWorld(g: GameState, me: PlayerProfile, spr: CitySprites, prefs: 
             hills(cam, oy, s, night)
             drawRuralBack(cam, s, oy, night)
             skyline()
-            // desfoque: bordas suaves no fundo, que esticam quando a câmera anda
-            val spread = 1.4f + (abs(vel) / 12f).coerceAtMost(7f)
-            if (Gfx.high) {
-                skyline(-spread, 0.28f)
-                skyline(spread, 0.28f)
-                skyline(-spread * 2f, 0.12f)    // segundo anel: fundo mais fora de foco
-                skyline(spread * 2f, 0.12f)
-            }
-            haze(oy, s, night)
 
             // ================= MUNDO (durante o dia: cenário parado) =================
             withTransform({ translate(0f, oy) }) {
@@ -1098,6 +1035,11 @@ private fun CityWorld(g: GameState, me: PlayerProfile, spr: CitySprites, prefs: 
                     }
                 }
 
+                // jardins e cercas nos vãos entre as construções
+                for (ci in city) {
+                    val w = when (ci.kind) { 0 -> spr.bld[ci.idx].width + 10f; 13 -> 72f; 1 -> 100f; else -> 0f }
+                    if (w > 0f) garden(ci.x - 4f, ci.x + w, cam, s)
+                }
                 drawRuralGround(cam, s, t, night)
                 drawRural(cam, s, t, g.minutes, paint)
                 drawZones(cam, s, t, night, ((oy - 12f * s) / skyH), paint)

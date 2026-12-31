@@ -141,6 +141,7 @@ fun InteriorDialog(g: GameState, room: Room, onSleep: () -> Unit = {}, storeIdx:
     var tick by remember { mutableIntStateOf(0) }
     var selCar by remember { mutableStateOf<OwnedCar?>(null) }
     var panel by remember { mutableStateOf(false) }
+    val homeTier = when (PROPS.indexOfFirst { it.name == title }) { 1, 2 -> 1; 3, 4 -> 2; else -> 0 }
     var homeSub by remember { mutableStateOf(false) }
     val startAbs = remember { g.day * 1440 + g.minutes }
     var shared by remember { mutableIntStateOf(0) }
@@ -287,7 +288,7 @@ fun InteriorDialog(g: GameState, room: Room, onSleep: () -> Unit = {}, storeIdx:
                                 3 -> { g.spendTime(20); g.message = "O vento passou. Dá pra voltar a negociar" }
                                 4 -> { g.spendTime(10); g.message = "Banho tomado, novo em folha" }
                                 5 -> { g.spendTime(60); g.thirst = max(0.0, g.thirst - 8.0); g.message = "Você dançou a noite toda!" }
-                                6 -> { g.spendTime(60); g.message = "Ficaram um tempo sentados, só curtindo." }
+                                6 -> { g.spendTime(60); g.message = if (room == Room.HOME) { g.energy = min(100.0, g.energy + 5.0 * (homeTier + 1)); "Descansou no sofá vendo TV." } else "Ficaram um tempo sentados, só curtindo." }
                                 7 -> {
                                     if (actSpent < 180) g.spendTime(180 - actSpent)
                                     actSpent = 0
@@ -433,7 +434,7 @@ fun InteriorDialog(g: GameState, room: Room, onSleep: () -> Unit = {}, storeIdx:
                     drawIntoCanvas { cv ->
                         val layer = androidx.compose.ui.graphics.Paint().apply { if (gb) colorFilter = ColorFilter.colorMatrix(GB_MATRIX) }
                         cv.saveLayer(Rect(0f, 0f, size.width, size.height), layer)
-                        drawRoom(g, room, u, time, cars.size, store?.sign ?: (if (room == Room.CLUB) showName else ""), if (act == 3 && actPhase == 2) 1f else 0f)
+                        drawRoom(g, room, u, time, cars.size, store?.sign ?: (if (room == Room.CLUB) showName else if (room == Room.HOME) homeTier.toString() else ""), if (act == 3 && actPhase == 2) 1f else if (room == Room.HOME && act == 6 && actPhase == 2) -1f else 0f)
                         // coisas ordenadas por profundidade (y)
                         val items = mutableListOf<Pair<Float, () -> Unit>>()
                         val ku = u * 5.2f / 62f
@@ -515,7 +516,7 @@ fun InteriorDialog(g: GameState, room: Room, onSleep: () -> Unit = {}, storeIdx:
                         items.sortBy { it.first }
                         items.forEach { it.second() }
                         // balões por cima de tudo
-                        if (act != 0 && actPhase == 2) tag(when (act) { 1 -> "Que água gelada!"; 2 -> "Ahh, que sol bom..."; 3 -> "Esperando o vento passar..."; 5 -> "Esse som tá demais!"; 6 -> "Que paz... só ouvindo o ambiente."; 7 -> "Olha como o tempo voa..."; else -> "Banho quentinho!" }, me.x * u, (if (room == Room.BEACH && act == 1) 1.6f else me.y - 2.8f) * u, u * 0.46f, Color.White, Color.Black, Color.Black)
+                        if (act != 0 && actPhase == 2) tag(when (act) { 1 -> "Que água gelada!"; 2 -> "Ahh, que sol bom..."; 3 -> "Esperando o vento passar..."; 5 -> "Esse som tá demais!"; 6 -> if (room == Room.HOME) "Esse programa é bom!" else "Que paz... só ouvindo o ambiente."; 7 -> "Olha como o tempo voa..."; else -> "Banho quentinho!" }, me.x * u, (if (room == Room.BEACH && act == 1) 1.6f else me.y - 2.8f) * u, u * 0.46f, Color.White, Color.Black, Color.Black)
                         val praiaOcupada = room == Room.BEACH && act != 0 && actPhase == 2
                         // na praia: no máximo 2 balões de cada vez, e nenhum durante a sua atividade, pra não tampar a cena
                         val falando = npcs.filter { it.state == 1 && it.line.isNotEmpty() }.let { if (room != Room.BEACH) it else if (praiaOcupada) emptyList() else it.take(2) }
@@ -541,6 +542,15 @@ fun InteriorDialog(g: GameState, room: Room, onSleep: () -> Unit = {}, storeIdx:
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         OutlinedButton(onClick = { if (act == 0) { act = 5; actPhase = 1; target = Offset(8f, 9.4f); pending = -1; pendNpc = null } }, Modifier.weight(1f)) { Text("Dançar (1h)") }
                         OutlinedButton(onClick = { g.money -= 20; g.thirst = min(100.0, g.thirst + 30.0); g.spendTime(15); g.message = "Drink gelado no bar" }, Modifier.weight(1f), enabled = g.money >= 20) { Text("Bebida · ${brl(20)}") }
+                    }
+                }
+                if (room == Room.HOME) {
+                    fun use(a: Int, x: Float, y: Float) { if (act == 0) { act = a; actPhase = 1; target = Offset(x, y); pending = -1; pendNpc = null; actSpent = 0 } }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedButton(onClick = { use(6, 9f, 10.4f) }, Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) { Text("Ver TV", fontSize = 11.sp) }
+                        OutlinedButton(onClick = { use(4, 2.2f, 10.4f) }, Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) { Text(if (homeTier == 2) "Hidro" else "Banho", fontSize = 11.sp) }
+                        OutlinedButton(onClick = { if (act == 0) { target = Offset(7.5f, 5.4f); g.thirst = min(100.0, g.thirst + 15.0 + 10.0 * homeTier); g.spendTime(5); g.message = "Bebeu algo da geladeira" } }, Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) { Text("Geladeira", fontSize = 11.sp) }
+                        OutlinedButton(onClick = { if (act == 0) homeSub = true }, Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) { Text("Cama", fontSize = 11.sp) }
                     }
                 }
                 if (room == Room.BEACH) {
@@ -677,24 +687,12 @@ private fun DrawScope.drawRoom(g: GameState, room: Room, u: Float, t: Float, nCa
         }
         Room.HOME -> {
             val night = g.minutes < 6 * 60 || g.minutes >= 18 * 60
-            r(0xFFF1D9C4, 0f, 0f, GW, 4.6f)
-            r(0xFFD2B79F, 0f, 4.1f, GW, 0.5f)
-            r(0xFF5D4037, 10.4f, 0.7f, 4.2f, 2.8f)
-            r(if (night) 0xFF14204A else 0xFF9AD7FF, 10.6f, 0.9f, 3.8f, 2.4f)
-            if (night) { r(0xFFFFFFFF, 11.2f, 1.4f, 0.15f, 0.15f); r(0xFFFFFFFF, 13f, 2f, 0.15f, 0.15f); r(0xFFFFF59D, 13.1f, 1.1f, 0.6f, 0.6f) }
-            r(0xFF5D4037, 12.4f, 0.9f, 0.2f, 2.4f)
-            for (iy in 5 until 12) for (ix in 0 until 16) r(if (ix % 2 == 0) 0xFFB5835A else 0xFFA97550, ix.toFloat(), iy.toFloat(), 1f, 1f)
-            r(0xFF6D4C41, 1f, 2.4f, 4.6f, 3.6f)                 // cama
-            r(0xFF1E88E5, 1.2f, 3.4f, 4.2f, 2.5f)
-            r(0xFFFFFFFF, 1.4f, 2.6f, 1.6f, 1f)
-            r(0xFFCFD8DC, 7.6f, 1.2f, 1.6f, 3.3f)               // geladeira
-            r(0xFF90A4AE, 7.6f, 2.6f, 1.6f, 0.1f)
-            r(0xFF263238, 6.9f, 7.2f, 4f, 2.2f)                 // tapete + sofá
-            r(0xFFEF5350, 6f, 8.9f, 6f, 2.2f)
-            r(0xFF212121, 12.2f, 5.1f, 2.6f, 1.8f)              // tv
-            r(0xFF4FC3F7, 12.4f, 5.3f, 2.2f, 1.4f)
-            r(0xFF8D6E63, 12f, 6.9f, 3f, 0.4f)
-            r(0xFFC62828, 6.8f, 11.4f, 2.4f, 0.6f)
+            val tier = sign.toIntOrNull() ?: 0
+            homeRoom(tier, night, u)
+            if (wind < 0f) { // TV ligada
+                val tw = floatArrayOf(1.5f, 2.3f, 3.2f)[tier]
+                for (k in 0..3) r(longArrayOf(0xFF4FC3F7, 0xFFFFD54F, 0xFFEF5350, 0xFF66BB6A)[(k + (t * 3f).toInt()) % 4], 13.83f - tw / 2f + k * tw / 4f, 5.5f, tw / 4f, 1f)
+            }
         }
     }
 }

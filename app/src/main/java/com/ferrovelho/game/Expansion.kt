@@ -1,5 +1,6 @@
 package com.ferrovelho.game
 
+import androidx.compose.ui.graphics.toArgb
 import android.content.SharedPreferences
 import android.graphics.Paint
 import androidx.compose.foundation.Canvas
@@ -91,25 +92,9 @@ fun DrawScope.houseBody(x: Float, w: Float, floors: Int, wall: Color, roof: Colo
     if (x + w + 8f < cam || x - 8f > cam + VIEW_W) return
     val h = 26f * floors + 4f
     wr(Color(0x33000000), x - 2f, 101f, w + 4f, 3f, cam, s)
-    wr(wall, x, 104f - h, w, h, cam, s)
-    wr(Color(0x14000000), x, 104f - h, 3f, h, cam, s)
-    val n = 8
-    for (k in 0 until n) {
-        val lw = (w + 8f) * (1f - k / (n + 1f))
-        wr(roof, x - 4f + (w + 8f - lw) / 2f, 104f - h - (k + 1) * 2.4f, lw, 2.5f, cam, s)
-    }
-    for (f in 0 until floors) {
-        val wy = 104f - h + 7f + f * 26f
-        wr(Color(0xFF455A64), x + 5f, wy - 1f, 12f, 11f, cam, s)
-        wr(Color(0xFFB3E5FC), x + 6f, wy, 10f, 9f, cam, s)
-        wr(Color(0xFF455A64), x + w - 17f, wy - 1f, 12f, 11f, cam, s)
-        wr(Color(0xFFB3E5FC), x + w - 16f, wy, 10f, 9f, cam, s)
-        wr(Color(0xFF455A64), x + 10.6f, wy, 0.8f, 9f, cam, s)
-        wr(Color(0xFF455A64), x + w - 11.4f, wy, 0.8f, 9f, cam, s)
-    }
-    wr(Color(0xFF5D4037), x + w * 0.5f - 4f, 89f, 8f, 15f, cam, s)
-    wr(Color(0xFFFFD54F), x + w * 0.5f + 2f, 96f, 1f, 1f, cam, s)
-    wr(Color(0xFF9E9E9E), x + w * 0.5f - 5f, 103f, 10f, 1.4f, cam, s)
+    // y das janelas relativo ao topo do sprite (10 acima do telhado)
+    val wins = (0 until floors).flatMap { f -> val y = 10 + 19 + 7 + f * 26; listOf(intArrayOf(6, y, 10, 9), intArrayOf(w.toInt() - 16, y, 10, 9)) }
+    facade(x, w, 104f - h, 19f, wall.toArgb().toLong() and 0xFFFFFFFF, roof.toArgb().toLong() and 0xFFFFFFFF, 0, wins, cam, s)
 }
 
 /** Casa decorativa da rua (8 cores, algumas com 2 andares e chaminé). */
@@ -123,8 +108,6 @@ fun DrawScope.drawHouseSprite(x: Float, v: Int, cam: Float, s: Float) {
         wr(Color(0xFF8D6E63), x + w - 14f, 104f - h - 15f, 5f, 11f, cam, s)
         wr(Color(0xFF6D4C41), x + w - 15f, 104f - h - 16f, 7f, 1.6f, cam, s)
     }
-    wr(Color(0xFF388E3C), x + w + 1f, 99f, 5f, 5f, cam, s)
-    wr(Color(0xFF2E7D32), x - 5f, 100f, 4.5f, 4f, cam, s)
     if (v % 3 == 0) {
         wr(Color(0xFFFFFFFF), x - 3f, 98.5f, w + 6f, 0.9f, cam, s)
         wr(Color(0xFFFFFFFF), x - 3f, 101.5f, w + 6f, 0.9f, cam, s)

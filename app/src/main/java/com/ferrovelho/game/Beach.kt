@@ -49,7 +49,7 @@ private fun mix(a: Int, b: Int, k: Float): Int {
 private fun rgb(v: Long) = v.toInt()
 
 /** Tela de pixels simples (ARGB), com mistura de transparência. */
-private class Pix(val w: Int, val h: Int) {
+internal class Pix(val w: Int, val h: Int) {
     val d = IntArray(w * h)
     fun set(x: Int, y: Int, c: Int) {
         if (x < 0 || y < 0 || x >= w || y >= h) return
@@ -84,7 +84,7 @@ private class Pix(val w: Int, val h: Int) {
     fun bitmap(): ImageBitmap = Bitmap.createBitmap(d.copyOf(), w, h, Bitmap.Config.ARGB_8888).asImageBitmap()
 }
 
-private inline fun sprite(w: Int, h: Int, ol: Boolean = true, f: Pix.() -> Unit): Pix = Pix(w, h).apply { f(); if (ol) outline() }
+internal inline fun sprite(w: Int, h: Int, ol: Boolean = true, f: Pix.() -> Unit): Pix = Pix(w, h).apply { f(); if (ol) outline() }
 
 /** escurece/azula à noite e doura no nascer e pôr do sol */
 private fun light(px: IntArray, nf: Float) {
