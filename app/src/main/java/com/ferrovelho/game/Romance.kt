@@ -147,23 +147,14 @@ fun companionLine(partner: Boolean, minutes: Int, room: Room, r: Random): String
     return pool[r.nextInt(pool.size)]
 }
 
-/** Pessoa sentada com as pernas esticadas (areia, banco). x/y em unidades da cena, u = pixels por unidade. */
-fun DrawScope.drawSitter(look: Look, x: Float, y: Float, u: Float, faceLeft: Boolean, towel: Boolean) {
-    val d = if (faceLeft) -1f else 1f
-    fun box(c: Color, bx: Float, by: Float, bw: Float, bh: Float) {
-        val l = if (bw >= 0f) bx else bx + bw
-        drawRect(c, Offset(l * u, by * u), Size(abs(bw) * u, bh * u))
-    }
+/** Pessoa sentada (sofá, banco, areia): o próprio boneco dobrando as pernas. x/y em unidades da cena, u = pixels por unidade. */
+fun DrawScope.drawSitter(look: Look, x: Float, y: Float, u: Float, faceLeft: Boolean, towel: Boolean, pose: Pose = Pose(Pose.LAP, sit = true), scale: Float = 1f) {
+    val c = u * 2.5f / 26f * scale
     if (towel) {
-        box(Color(0xFFFFFFFF), x - 1.3f, y - 0.25f, 2.6f, 0.7f)
-        box(Color(0xFFE53935), x - 1.3f, y - 0.25f, 2.6f, 0.15f)
+        drawRect(Color(0xFFFFFFFF), Offset((x - 1.3f) * u, (y - 0.25f) * u), Size(2.6f * u, 0.7f * u))
+        drawRect(Color(0xFFE53935), Offset((x - 1.3f) * u, (y - 0.25f) * u), Size(2.6f * u, 0.15f * u))
     }
-    box(CBOT[look.bottom], x, y - 0.55f, d * 1.9f, 0.5f)
-    box(CSHOE[look.shoes], x + d * 1.7f, y - 0.6f, d * 0.45f, 0.6f)
-    box(CTOP[look.top], x - 0.45f, y - 1.75f, 0.9f, 1.25f)
-    box(CSKIN[look.skin], x - 0.38f, y - 2.35f, 0.76f, 0.7f)
-    box(CHAIR[look.hair], x - 0.42f, y - 2.5f, 0.84f, 0.35f)
-    if (look.female && (look.hairStyle == 1 || look.hairStyle == 4)) box(CHAIR[look.hair], x - d * 0.45f - 0.2f, y - 2.4f, 0.4f, 1.2f)
+    drawChar(look, x * u - 6f * c, (y + 0.2f) * u - 25.5f * c, c, faceLeft, 0f, 0f, pose.copy(sit = true, profile = true), shadow = false)
 }
 
 // -------------------------------------------------------------------------------------
@@ -310,7 +301,7 @@ fun RelationshipDialog(g: GameState, prefs: SharedPreferences, me: PlayerProfile
         } else {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    LoveScene(me.look, rom.partner)
+                    LoveSceneWithButtons(g, prefs, me.look, rom.partner) { rom = loadRomance(prefs) }
                     Text("${rom.partner} • ${STAGE_NAMES[rom.stage.coerceIn(0, 4)]}", fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     Text("${hearts(rom.love)}  ${rom.love}% de amor", fontSize = 14.sp)
                     Text("Nessa fase há $daysIn dia(s) • ${rom.dates} passeio(s) juntos", fontSize = 12.sp)

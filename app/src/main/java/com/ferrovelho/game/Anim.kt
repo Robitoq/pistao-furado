@@ -1,18 +1,11 @@
 package com.ferrovelho.game
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
-import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.sin
 
@@ -60,52 +53,3 @@ fun DrawScope.drawWorker(look: Look, sh: Shift, px: Float, cam: Float, s: Float,
     }
 }
 
-/** Cena do casal, com animação de abraço e de beijo. */
-@Composable
-fun LoveScene(me: Look, partner: String) {
-    var kind by remember { mutableIntStateOf(0) }
-    var time by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(kind) {
-        time = 0f
-        if (kind == 0) return@LaunchedEffect
-        val start = withFrameNanos { it }
-        while (time < 3f) time = (withFrameNanos { it } - start) / 1e9f
-        kind = 0
-    }
-    val seed = partner.hashCode() and 0xFFFF
-    val other = Look(!me.female, seed % CSKIN.size, if (me.female) 0 else 1, seed / 7 % CHAIR.size, 0, seed / 3 % CTOP.size, 0, seed / 11 % CBOT.size, 0, false)
-    Canvas(Modifier.fillMaxWidth().height(170.dp)) {
-        val c = size.height / 34f
-        val mid = size.width / 2f
-        val ground = size.height - 3f * c
-        drawRect(Color(0xFF2B2450), size = size)
-        drawRect(Color(0xFF3E6B45), Offset(0f, ground - c), Size(size.width, 4f * c))
-        val near = if (kind == 0) 0f else (time / 0.7f).coerceAtMost(1f)
-        val gap = (14f - near * (if (kind == 2) 10.5f else 8f)) * c
-        val lean = if (kind == 2) near * 9f else near * 3f
-        val y = ground - 25f * c
-        val a = mid - gap / 2f - 6f * c
-        val b = mid + gap / 2f - 6f * c
-        withTransform({ rotate(lean, Offset(a + 6f * c, ground)) }) { drawChar(me, a, y, c, false, 0f, 0f) }
-        withTransform({ rotate(-lean, Offset(b + 6f * c, ground)) }) { drawChar(other, b, y, c, true, 0f, 0f) }
-        if (kind == 1 && near > 0.8f) {   // braços envolvendo o outro
-            val h = y + 13f * c
-            drawLine(CSKIN[me.skin], Offset(a + 8f * c, h), Offset(b + 8f * c, h + c), 1.8f * c, StrokeCap.Round)
-            drawLine(CSKIN[other.skin], Offset(b + 4f * c, h + 2f * c), Offset(a + 4f * c, h + 3f * c), 1.8f * c, StrokeCap.Round)
-        }
-        if (kind != 0 && near >= 1f) for (i in 0 until 7) {
-            val age = (time * 0.7f + i * 0.143f) % 1f
-            val x = mid + sin(i * 2.4f + time * 3f) * 5f * c
-            val hy = y + (2f - age * 9f) * c
-            val red = Color(0xFFFF5470).copy(alpha = 1f - age)
-            drawCircle(red, c, Offset(x - 0.8f * c, hy))
-            drawCircle(red, c, Offset(x + 0.8f * c, hy))
-            drawLine(red, Offset(x - 1.2f * c, hy + 0.5f * c), Offset(x, hy + 2f * c), c, StrokeCap.Round)
-            drawLine(red, Offset(x + 1.2f * c, hy + 0.5f * c), Offset(x, hy + 2f * c), c, StrokeCap.Round)
-        }
-    }
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-        OutlinedButton({ kind = 1 }, Modifier.weight(1f), enabled = kind == 0) { Text("Abraçar") }
-        OutlinedButton({ kind = 2 }, Modifier.weight(1f), enabled = kind == 0) { Text("Beijar") }
-    }
-}

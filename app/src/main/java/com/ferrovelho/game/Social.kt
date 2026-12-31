@@ -46,7 +46,7 @@ fun FriendChat(g: GameState, name: String, level: Int, me: String, onLevel: (Int
         Card {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text((if (friend) "" else "") + name, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Text("Amizade: " + "".repeat(level.coerceIn(0, 5)) + "".repeat(5 - level.coerceIn(0, 5)), fontSize = 12.sp)
+                Text("Amizade: " + "❤".repeat(level.coerceIn(0, 5)) + "🤍".repeat(5 - level.coerceIn(0, 5)), fontSize = 14.sp)
                 Text("“$line”", fontSize = 14.sp)
                 if (g.message.isNotEmpty()) Text(g.message, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
                 OutlinedButton(onClick = {

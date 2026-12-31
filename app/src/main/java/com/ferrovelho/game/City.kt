@@ -298,13 +298,16 @@ fun DrawScope.sp(
 }
 
 /** Boneco em pixel art 28x58 com contorno, luz e sombra. left/top em px, c = px por unidade (corpo 12x26). */
-fun DrawScope.drawChar(l: Look, left: Float, top: Float, c: Float, faceLeft: Boolean, walk: Float, ph: Float) {
+fun DrawScope.drawChar(
+    l: Look, left: Float, top: Float, c: Float, faceLeft: Boolean, walk: Float, ph: Float,
+    pose: Pose = Pose.NORMAL, shadow: Boolean = true,
+) {
     // quadros: 0..3 andando, 4 parado, 5 respirando
     val frame = if (walk > 0.1f) ((ph / 1.5708f).toInt() and 3) else if (sin(ph * 0.3f) > 0f) 5 else 4
     val bot = if (!l.female && l.botType == 2) 0 else l.botType
-    val key = listOf(l.female, l.skin, l.hairStyle, l.hair, l.topType, l.top, bot, l.bottom, l.shoes, l.glasses, frame)
-    val img = charCache.getOrPut(key) { paintChar(l, bot, frame) }
-    drawOval(Color(0x55000000), Offset(left + c, top + 24.2f * c), Size(10f * c, 2.2f * c))
+    val key = listOf(l.female, l.skin, l.hairStyle, l.hair, l.topType, l.top, bot, l.bottom, l.shoes, l.glasses, frame, pose)
+    val img = charCache.getOrPut(key) { paintChar(l, bot, frame, pose) }
+    if (shadow && pose.layer != Pose.ONLY_ARM) drawOval(Color(0x55000000), Offset(left + c, top + 24.2f * c), Size(10f * c, 2.2f * c))
     val body: DrawScope.() -> Unit = {
         drawImage(
             img, dstOffset = androidx.compose.ui.unit.IntOffset((left - c).toInt(), (top - 2f * c).toInt()),
@@ -317,6 +320,27 @@ fun DrawScope.drawChar(l: Look, left: Float, top: Float, c: Float, faceLeft: Boo
 
 private val charCache = HashMap<List<Any>, androidx.compose.ui.graphics.ImageBitmap>()
 
+/** Posição do corpo do boneco. Os braços são os dele mesmo, só mudam de posição. */
+data class Pose(
+    val arm: Int = 0, val sit: Boolean = false, val closed: Boolean = false,
+    val profile: Boolean = false, val layer: Int = 0,
+) {
+    companion object {
+        val NORMAL = Pose()
+        const val REACH = 1
+        const val HUG_HIGH = 2
+        const val HUG_LOW = 3
+        const val HEAD_A = 4
+        const val HEAD_B = 5
+        const val LAP = 6
+        const val REMOTE = 7
+        const val AROUND = 8
+        const val FULL = 0
+        const val NO_ARM = 1     // corpo sem o braço da frente
+        const val ONLY_ARM = 2   // só o braço da frente (desenhado por cima da outra pessoa)
+    }
+}
+
 /** Mistura a cor com preto (k < 0) ou branco (k > 0). */
 private fun tone(col: Int, k: Float): Int {
     val t = if (k > 0f) 255f else 0f
@@ -325,7 +349,7 @@ private fun tone(col: Int, k: Float): Int {
     return (255 shl 24) or (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
 }
 
-private fun paintChar(l: Look, bot: Int, frame: Int): androidx.compose.ui.graphics.ImageBitmap {
+private fun paintChar(l: Look, bot: Int, frame: Int, pose: Pose): androidx.compose.ui.graphics.ImageBitmap {
     val w = 28
     val h = 58
     val px = IntArray(w * h)
@@ -349,7 +373,8 @@ private fun paintChar(l: Look, bot: Int, frame: Int): androidx.compose.ui.graphi
     val walking = frame < 4
     val step = if (!walking) 0 else intArrayOf(1, 0, -1, 0)[frame]
     val up = if (frame == 1 || frame == 3 || frame == 5) 1 else 0   // o tronco sobe 1 pixel
-    fun o(y: Int) = y - up
+    val drop = if (pose.sit) 7 else 0                              // sentado: o tronco desce
+    fun o(y: Int) = y - up + drop
     // cabelo de trás
     if (l.hairStyle == 1) vol(tone(hair, -0.12f), 6, o(9), 16, 22)
     if (l.hairStyle == 4) { vol(hair, 3, o(11), 5, 14); r(shirt, 5, o(12), 3, 2) }
@@ -361,9 +386,69 @@ private fun paintChar(l: Look, bot: Int, frame: Int): androidx.compose.ui.graphi
         if (sleeve > 0) vol(if (back) tone(shirt, -0.18f) else shirt, x, o(23 + dy), 4, sleeve)
         r(s, x, o(38 + dy), 4, 1)
     }
-    arm(if (l.female) 6 else 4, -step, true)
+    // braço do próprio boneco dobrado em 2 partes: ombro -> cotovelo -> mão (mesma pele, manga e sombra)
+    fun limb(sx: Int, sy: Int, ex: Int, ey: Int, hx: Int, hy: Int, back: Boolean) {
+        val k = if (back) -0.18f else 0f
+        val pts = ArrayList<Pair<Int, Int>>()
+        fun seg(x0: Int, y0: Int, x1: Int, y1: Int) {
+            val n = maxOf(abs(x1 - x0), abs(y1 - y0), 1)
+            for (i in 0..n) pts.add((x0 + (x1 - x0) * i / n) to (y0 + (y1 - y0) * i / n))
+        }
+        seg(sx, sy, ex, ey); seg(ex, ey, hx, hy)
+        val long = if (sleeve <= 0) 0f else if (sleeve >= 14) 0.82f else 0.34f
+        pts.forEachIndexed { i, p ->
+            val cloth = i < pts.size * long
+            val col = tone(if (cloth) shirt else skin, k)
+            r(col, p.first - 2, o(p.second) - 2, 4, 4)
+        }
+        pts.forEachIndexed { i, p ->                                   // sombra embaixo do braço
+            val col = tone(if (i < pts.size * long) shirt else skin, k - 0.2f)
+            r(col, p.first - 1, o(p.second) + 1, 2, 1)
+        }
+        r(tone(skin, k), hx - 2, o(hy) - 2, 4, 4); r(tone(skin, k - 0.15f), hx - 2, o(hy) + 1, 4, 1)
+    }
+    val sx = if (l.female) 19 else 20
+    fun frontArm() {
+        when (pose.arm) {
+            Pose.REACH -> limb(sx, 25, 23, 31, 25, 29, false)
+            Pose.HUG_HIGH -> limb(sx, 25, 23, 28, 25, 26, false)
+            Pose.HUG_LOW -> limb(sx, 26, 22, 33, 25, 34, false)
+            Pose.HEAD_A -> limb(sx, 25, 26, 20, 25, 8, false)
+            Pose.HEAD_B -> limb(sx, 25, 26, 19, 23, 6, false)
+            Pose.LAP -> limb(sx, 25, 21, 33, 23, 37, false)
+            Pose.REMOTE -> {
+                limb(sx, 25, 23, 33, 24, 30, false)
+                r(ink, 23, o(26), 3, 6); r(0xFFE53935.toInt(), 24, o(27), 1, 1)
+            }
+            Pose.AROUND -> limb(sx, 25, 23, 26, 26, 27, false)
+            else -> arm(sx, step, false)
+        }
+    }
+    if (pose.layer == Pose.ONLY_ARM) {
+        frontArm()
+        return finishSprite(px, w, h, ink)
+    }
+    if (pose.sit && pose.profile) limb(if (l.female) 8 else 7, 25, 7, 34, 14, 36, true)
+    else if (pose.sit) limb(if (l.female) 8 else 7, 25, 5, 35, 8, 43, true)
+    else arm(if (l.female) 6 else 4, -step, true)
     // pernas e sapatos
-    for ((i, x) in intArrayOf(9, 15).withIndex()) {
+    if (pose.sit && pose.profile) {   // sentado de lado: coxa na horizontal, canela descendo até o pé no chão
+        val thigh = if (bot == 1 || bot == 0) pants else skin
+        val shin = if (bot == 0) pants else skin
+        vol(tone(thigh, -0.3f), 12, 41, 13, 4)                         // perna de trás
+        vol(tone(shin, -0.3f), 22, 43, 4, 9); vol(tone(shoe, -0.25f), 22, 52, 6, 3)
+        vol(thigh, 9, 44, 14, 6); r(tone(thigh, 0.3f), 11, 44, 11, 1)  // perna da frente
+        vol(shin, 18, 49, 5, 3)
+        vol(shoe, 18, 52, 8, 3); r(0xFFE8E4DA.toInt(), 18, 55, 8, 1)
+    } else if (pose.sit) for (x in intArrayOf(6, 15)) {   // sentado: coxas abertas vindo pra frente, joelho e canela
+        val thigh = if (bot == 1 || bot == 0) pants else skin
+        val shin = if (bot == 0) pants else skin
+        vol(tone(shin, -0.3f), x + 1, 49, 5, 4)
+        vol(tone(thigh, 0.12f), x, 43, 7, 7)
+        r(tone(thigh, 0.34f), x + 1, 46, 5, 2)      // luz no joelho
+        r(tone(thigh, -0.4f), x, 49, 7, 1)          // dobra do joelho
+        vol(shoe, x, 52, 7, 3); r(0xFFE8E4DA.toInt(), x, 55, 7, 1)
+    } else for ((i, x) in intArrayOf(9, 15).withIndex()) {
         val lift = if ((step > 0 && i == 0) || (step < 0 && i == 1)) 3 else 0
         val len = 13 - lift
         when (bot) {
@@ -393,35 +478,52 @@ private fun paintChar(l: Look, bot: Int, frame: Int): androidx.compose.ui.graphi
         r(tone(shirt, -0.25f), 10, o(21), 9, 3); r(tone(shirt, -0.2f), 11, o(30), 7, 4); r(0xFFF1EEE6.toInt(), 13, o(24), 1, 4); r(0xFFF1EEE6.toInt(), 16, o(24), 1, 4)
     } else { r(tone(shirt, -0.3f), 12, o(22), 5, 1); r(tone(shirt, 0.25f), 10, o(25), 3, 2) }
     r(tone(skin, -0.2f), 12, o(20), 5, 3)   // pescoço
-    arm(if (l.female) 19 else 20, step, false)
     // cabeça arredondada, orelha e rosto
     vol(skin, 7, o(6), 15, 14); r(skin, 8, o(5), 13, 1); r(tone(skin, -0.14f), 9, o(20), 11, 1)
     r(tone(skin, -0.12f), 6, o(12), 2, 4)
-    for (x in intArrayOf(11, 17)) {
-        r(0xFFFFFFFF.toInt(), x, o(12), 3, 3); r(ink, x + 1, o(12), 2, 3); r(0xFFFFFFFF.toInt(), x + 1, o(12), 1, 1)
+    val rosy = tone(0xFFFF6F91.toInt(), 0.2f)
+    fun eye(x: Int) {
+        if (pose.closed) { r(ink, x, o(13), 3, 1); r(ink, x, o(12), 1, 1) }
+        else { r(0xFFFFFFFF.toInt(), x, o(12), 3, 3); r(ink, x + 1, o(12), 2, 3); r(0xFFFFFFFF.toInt(), x + 1, o(12), 1, 1) }
         r(tone(hair, -0.2f), x, o(10), 3, 1)
         if (l.female) r(ink, x - 1, o(11), 4, 1)
     }
-    r(tone(skin, -0.18f), 16, o(15), 1, 2)   // nariz
-    if (l.female) {
-        r(0xFFC2185B.toInt(), 13, o(18), 4, 1); r(tone(0xFFFF6F91.toInt(), 0.2f), 9, o(16), 2, 1); r(tone(0xFFFF6F91.toInt(), 0.2f), 19, o(16), 2, 1)
-        r(0xFFFFD54F.toInt(), 6, o(16), 1, 2)
-    } else r(tone(skin, -0.45f), 13, o(18), 4, 1)
+    if (pose.profile) {   // rosto virado de lado (abraço e beijo)
+        eye(18)
+        r(skin, 22, o(14), 1, 3); r(tone(skin, -0.18f), 22, o(16), 1, 1)
+        r(tone(skin, -0.12f), 11, o(12), 2, 4)
+        if (l.female) { r(0xFFC2185B.toInt(), 19, o(18), 3, 1); r(rosy, 16, o(16), 2, 1); r(0xFFFFD54F.toInt(), 11, o(16), 1, 2) }
+        else { r(tone(skin, -0.45f), 19, o(18), 3, 1); if (pose.closed) r(rosy, 16, o(16), 2, 1) }
+    } else {
+        eye(11); eye(17)
+        r(tone(skin, -0.18f), 16, o(15), 1, 2)   // nariz
+        if (l.female) {
+            r(0xFFC2185B.toInt(), 13, o(18), 4, 1); r(rosy, 9, o(16), 2, 1); r(rosy, 19, o(16), 2, 1)
+            r(0xFFFFD54F.toInt(), 6, o(16), 1, 2)
+        } else r(tone(skin, -0.45f), 13, o(18), 4, 1)
+    }
     // cabelo ou boné
     val light = tone(hair, 0.28f)
     fun cap() { vol(hair, 7, o(3), 15, 5); r(hair, 9, o(2), 11, 1); r(light, 10, o(4), 5, 1) }
     when (l.hairStyle) {
-        0, 4 -> { cap(); r(hair, 6, o(6), 3, 6); r(hair, 18, o(8), 4, 1); r(hair, 20, o(8), 2, 3) }
-        1 -> { cap(); r(hair, 5, o(6), 4, 14); r(hair, 20, o(7), 3, 13); r(hair, 16, o(8), 4, 2); r(light, 6, o(9), 1, 7) }
+        0, 4 -> { cap(); r(hair, 6, o(6), 3, 6); r(hair, 18, o(8), 4, 1); if (!pose.profile) r(hair, 20, o(8), 2, 3) }
+        1 -> { cap(); r(hair, 5, o(6), 4, 14); if (!pose.profile) { r(hair, 20, o(7), 3, 13); r(hair, 16, o(8), 4, 2) }; r(light, 6, o(9), 1, 7) }
         2 -> { cap(); vol(hair, 10, o(0), 13, 5); r(light, 13, o(1), 6, 1); r(hair, 6, o(6), 3, 5) }
-        5 -> { r(hair, 6, o(8), 3, 6); vol(shirt, 7, o(2), 15, 6); r(tone(shirt, -0.3f), 19, o(7), 8, 2); r(0xFFFFFFFF.toInt(), 15, o(4), 3, 2) }
+        5 -> { r(hair, 6, o(8), 3, 6); vol(shirt, 7, o(2), 15, 6); r(tone(shirt, -0.3f), 19, o(7), if (pose.profile) 4 else 8, 2); r(0xFFFFFFFF.toInt(), 15, o(4), 3, 2) }
         else -> r(tone(skin, 0.35f), 10, o(6), 5, 1)
     }
-    if (l.glasses) {
+    if (l.glasses && pose.profile) {
+        r(ink, 17, o(11), 6, 1); r(ink, 17, o(15), 6, 1); r(ink, 17, o(11), 1, 5); r(ink, 22, o(11), 1, 5); r(ink, 12, o(12), 5, 1)
+    } else if (l.glasses) {
         for (x in intArrayOf(10, 16)) { r(ink, x, o(11), 5, 1); r(ink, x, o(15), 5, 1); r(ink, x, o(11), 1, 5); r(ink, x + 4, o(11), 1, 5) }
         r(ink, 15, o(12), 1, 1); r(ink, 7, o(12), 3, 1)
     }
-    // contorno escuro em volta do desenho
+    if (pose.layer == Pose.FULL) frontArm()
+    return finishSprite(px, w, h, ink)
+}
+
+/** Contorno escuro em volta do desenho e vira imagem. */
+private fun finishSprite(px: IntArray, w: Int, h: Int, ink: Int): androidx.compose.ui.graphics.ImageBitmap {
     relief(px, w, h, 0.8f)
     val out = px.copyOf()
     for (j in 0 until h) for (i in 0 until w) {

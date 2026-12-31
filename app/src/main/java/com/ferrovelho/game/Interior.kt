@@ -17,6 +17,11 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.nativeCanvas
@@ -74,7 +79,7 @@ private val GB_MATRIX = ColorMatrix(floatArrayOf(
 ))
 
 /** quanto tempo (em segundos) cada animação fica na tela */
-private fun actDur(room: Room, act: Int) = if (act == 7) 8f else if (room == Room.BEACH) 6.5f else 3.2f
+private fun actDur(room: Room, act: Int) = if (act == 7 || (act == 6 && room == Room.HOME)) 8f else if (room == Room.BEACH) 6.5f else 3.2f
 
 private fun slotX(i: Int) = 3f + (i % 3) * 5f
 private fun slotY(i: Int) = if (i < 3) 6.7f else 10.6f
@@ -88,12 +93,24 @@ private fun wrap(s: String, n: Int = 17): String {
     return out.toString()
 }
 
+/** Câmera do interior: cena bem maior, acompanhando o personagem de um lado pro outro. */
+private class Cam(val u: Float, val x: Float, val y: Float)
+private fun camera(w: Float, h: Float, meX: Float): Cam {
+    val u = min(h / GH, w / 9.5f)
+    val world = GW * u
+    val cx = if (world <= w) -(w - world) / 2f else (meX * u - w / 2f).coerceIn(0f, world - w)
+    return Cam(u, cx, -(h - GH * u) / 2f)
+}
+private var tagMin = 0f
+private var tagMax = Float.MAX_VALUE
+
 private fun DrawScope.tag(text: String, cx: Float, bottom: Float, ts: Float, bg: Color, fg: Color, border: Color) {
     val p = Paint().apply { isAntiAlias = false; textSize = ts; typeface = Typeface.MONOSPACE; isFakeBoldText = true; color = fg.toArgb() }
     val lines = text.split("\n")
     val w = lines.maxOf { p.measureText(it) } + ts * 0.9f
     val h = lines.size * ts * 1.15f + ts * 0.55f
-    val x = (cx - w / 2f).coerceIn(3f, max(3f, size.width - w - 3f))
+    val lo = max(3f, tagMin + 3f)
+    val x = (cx - w / 2f).coerceIn(lo, max(lo, min(size.width, tagMax) - w - 3f))
     val y = bottom - h
     drawRect(border, Offset(x - 2f, y - 2f), Size(w + 4f, h + 4f))
     drawRect(bg, Offset(x, y), Size(w, h))
@@ -273,7 +290,8 @@ fun InteriorDialog(g: GameState, room: Room, onSleep: () -> Unit = {}, storeIdx:
                     else target = Offset(pn.x - 1.3f * (if (me.x < pn.x) 1 else -1), pn.y)
                 }
                 if (act != 0) {
-                    if (actPhase == 1 && target == null) { actPhase = 2; actT = 0f }
+                    val mateOk = !(room == Room.HOME && act == 6) || npcs.none { it.name == partnerName && abs(it.x - 9.4f) + abs(it.y - 10.41f) > 0.1f }
+                    if (actPhase == 1 && target == null && mateOk) { actPhase = 2; actT = 0f }
                     if (actPhase == 2) {
                         actT += dt
                         if (act == 7) {
@@ -288,7 +306,7 @@ fun InteriorDialog(g: GameState, room: Room, onSleep: () -> Unit = {}, storeIdx:
                                 3 -> { g.spendTime(20); g.message = "O vento passou. Dá pra voltar a negociar" }
                                 4 -> { g.spendTime(10); g.message = "Banho tomado, novo em folha" }
                                 5 -> { g.spendTime(60); g.thirst = max(0.0, g.thirst - 8.0); g.message = "Você dançou a noite toda!" }
-                                6 -> { g.spendTime(60); g.message = if (room == Room.HOME) { g.energy = min(100.0, g.energy + 5.0 * (homeTier + 1)); "Descansou no sofá vendo TV." } else "Ficaram um tempo sentados, só curtindo." }
+                                6 -> { g.spendTime(60); g.message = if (room == Room.HOME) { g.energy = min(100.0, g.energy + 5.0 * (homeTier + 1)); if (npcs.any { it.name == partnerName }) { loveGain(g, prefs, "tv", 3); "Vocês viram TV juntinhos ❤" } else "Descansou no sofá vendo TV." } else "Ficaram um tempo sentados, só curtindo." }
                                 7 -> {
                                     if (actSpent < 180) g.spendTime(180 - actSpent)
                                     actSpent = 0
@@ -309,6 +327,14 @@ fun InteriorDialog(g: GameState, room: Room, onSleep: () -> Unit = {}, storeIdx:
                 while (it.hasNext()) {
                     val n = it.next()
                     n.walking = false
+                    if (room == Room.HOME && act == 6 && n.name == partnerName) {   // vem sentar junto no sofá
+                        val fx = 9.4f - n.x; val fy = 10.41f - n.y
+                        val fd = sqrt(fx * fx + fy * fy)
+                        val st = min(fd, 7f * dt)
+                        if (fd > 0.05f) { n.x += fx / fd * st; n.y += fy / fd * st; n.walking = true; n.face = if (fx < 0) -1 else 1 } else n.face = -1
+                        n.state = 1; n.timer = 2f; n.line = ""
+                        continue
+                    }
                     if (n.follow) {
                         val idx = companions.indexOf(n.name).coerceAtLeast(0)
                         val side = if (idx % 2 == 0) -1f else 1f
@@ -397,13 +423,14 @@ fun InteriorDialog(g: GameState, room: Room, onSleep: () -> Unit = {}, storeIdx:
                     )
                     TextButton(onClick = onClose) { Text("Sair") }
                 }
-                Text("${g.dateText()} • ${brl(g.money)} • ${g.hunger.toInt()}% ${g.thirst.toInt()}% • ${friends.count { it.value >= FRIEND_LVL }} amigos", fontSize = 11.sp)
+                Text("${g.dateText()} • ${brl(g.money)}", fontSize = 12.sp)
+                Text("🍔 Fome ${g.hunger.toInt()}%   💧 Sede ${g.thirst.toInt()}%   ⚡ Energia ${g.energy.toInt()}%   👥 ${friends.count { it.value >= FRIEND_LVL }}", fontSize = 11.sp)
                 if (g.message.isNotEmpty()) Text(g.message, Modifier.fillMaxWidth(), fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
                 Canvas(
-                    Modifier.fillMaxWidth().aspectRatio(GW / GH).pointerInput(room, cars.size) {
+                    Modifier.fillMaxWidth().weight(1f).pointerInput(room, cars.size) {
                         detectTapGestures { off ->
-                            val u = size.width / GW
-                            val wx = off.x / u; val wy = off.y / u
+                            val cam = camera(size.width.toFloat(), size.height.toFloat(), me.x)
+                            val wx = (off.x + cam.x) / cam.u; val wy = (off.y + cam.y) / cam.u
                             var hit = -1
                             val tn = npcs.filter { it.name.isNotEmpty() && abs(it.x - wx) < 1.2f && wy in (it.y - 2.8f)..(it.y + 0.4f) }.minByOrNull { abs(it.x - wx) }
                             if (act != 0) return@detectTapGestures
@@ -430,7 +457,12 @@ fun InteriorDialog(g: GameState, room: Room, onSleep: () -> Unit = {}, storeIdx:
                     },
                 ) {
                     @Suppress("UNUSED_EXPRESSION") tick
-                    val u = size.width / GW
+                    val cam = camera(size.width, size.height, me.x)
+                    val u = cam.u
+                    tagMin = cam.x; tagMax = cam.x + size.width
+                    val sw = size.width; val sh = size.height
+                    clipRect {
+                    inset(-cam.x, -cam.y, sw - (GW * u - cam.x), sh - (GH * u - cam.y)) {
                     drawIntoCanvas { cv ->
                         val layer = androidx.compose.ui.graphics.Paint().apply { if (gb) colorFilter = ColorFilter.colorMatrix(GB_MATRIX) }
                         cv.saveLayer(Rect(0f, 0f, size.width, size.height), layer)
@@ -479,7 +511,17 @@ fun InteriorDialog(g: GameState, room: Room, onSleep: () -> Unit = {}, storeIdx:
                                 drawSitter(n.look, n.x, n.y, u, n.face < 0, room == Room.BEACH)
                             }
                         })
-                        npcs.forEach { n -> if (n.comp && act != 0 && actPhase == 2 && (act == 1 || act == 2 || act == 6 || act == 7)) compPose(n) else person(n) }
+                        val tvMate = if (room == Room.HOME && act == 6 && actPhase == 2) npcs.firstOrNull { it.name == partnerName } else null
+                        npcs.forEach { n -> if (n === tvMate) {
+                            items.add(n.y to { drawSitter(n.look, n.x, n.y, u, false, false, Pose(Pose.LAP, closed = (time % 4f) > 3.3f)) })
+                            items.add(n.y + 0.01f to {   // braço dele(a) em volta e a pipoca
+                                drawSitter(myLook, me.x, me.y, u, false, false, Pose(Pose.AROUND, layer = Pose.ONLY_ARM))
+                                val bx = (me.x + n.x) / 2f
+                                drawRect(Color(0xFFE53935), Offset((bx - 0.28f) * u, (n.y - 0.35f) * u), Size(0.56f * u, 0.5f * u))
+                                drawRect(Color.White, Offset((bx - 0.08f) * u, (n.y - 0.35f) * u), Size(0.16f * u, 0.5f * u))
+                                for (k in 0..4) drawCircle(Color(0xFFFFF1B0), 0.11f * u, Offset((bx - 0.24f + k * 0.12f) * u, (n.y - 0.39f - (k % 2) * 0.08f) * u))
+                            })
+                        } else if (n.comp && act != 0 && actPhase == 2 && (act == 1 || act == 2 || act == 6 || act == 7)) compPose(n) else person(n) }
                         if (act != 0 && actPhase == 2) {
                             val bob = sin(time * 4f) * 0.15f
                             if (room == Room.BEACH) items.add(me.y to { drawBeachAct(act, myLook, me.x, me.y, u, cu, me.face < 0, time) })
@@ -499,7 +541,10 @@ fun InteriorDialog(g: GameState, room: Room, onSleep: () -> Unit = {}, storeIdx:
                                     val hp = abs(sin(time * 7.5f)) * 0.5f * u
                                     drawChar(myLook, (me.x - 6f * cu / u) * u + sin(time * 3.7f) * 0.25f * u, me.y * u - 24.8f * cu - hp, cu, sin(time * 1.9f) < 0, 1f, time * 10f)
                                 })
-                                6, 7 -> items.add(me.y to { drawSitter(myLook, me.x, me.y, u, me.face < 0, room == Room.BEACH) })
+                                6, 7 -> items.add(me.y to {
+                                    val pose = if (room == Room.HOME && act == 6) (if (tvMate != null) Pose(Pose.AROUND, layer = Pose.NO_ARM) else Pose(Pose.REMOTE)) else Pose(Pose.LAP)
+                                    drawSitter(myLook, me.x, me.y, u, room != Room.HOME && me.face < 0, room == Room.BEACH, pose)
+                                })
                                 3 -> items.add(me.y to {
                                     drawChar(myLook, (me.x - 6f * cu / u) * u + sin(time * 12f) * u * 0.08f, me.y * u - 24.8f * cu, cu, false, 0f, time * 3f)
                                 })
@@ -516,7 +561,7 @@ fun InteriorDialog(g: GameState, room: Room, onSleep: () -> Unit = {}, storeIdx:
                         items.sortBy { it.first }
                         items.forEach { it.second() }
                         // balões por cima de tudo
-                        if (act != 0 && actPhase == 2) tag(when (act) { 1 -> "Que água gelada!"; 2 -> "Ahh, que sol bom..."; 3 -> "Esperando o vento passar..."; 5 -> "Esse som tá demais!"; 6 -> if (room == Room.HOME) "Esse programa é bom!" else "Que paz... só ouvindo o ambiente."; 7 -> "Olha como o tempo voa..."; else -> "Banho quentinho!" }, me.x * u, (if (room == Room.BEACH && act == 1) 1.6f else me.y - 2.8f) * u, u * 0.46f, Color.White, Color.Black, Color.Black)
+                        if (act != 0 && actPhase == 2) tag(when (act) { 1 -> "Que água gelada!"; 2 -> "Ahh, que sol bom..."; 3 -> "Esperando o vento passar..."; 5 -> "Esse som tá demais!"; 6 -> if (room == Room.HOME) (if (tvMate != null) listOf("Deita aqui comigo.", "Me passa a pipoca!", "Adoro ficar assim ❤")[(actT / 2.7f).toInt() % 3] else listOf("Esse programa é bom!", "Golaço!", "Só mais um episódio...")[(actT / 2.7f).toInt() % 3]) else "Que paz... só ouvindo o ambiente."; 7 -> "Olha como o tempo voa..."; else -> "Banho quentinho!" }, me.x * u, (if (room == Room.BEACH && act == 1) 1.6f else me.y - 2.8f) * u, u * 0.46f, Color.White, Color.Black, Color.Black)
                         val praiaOcupada = room == Room.BEACH && act != 0 && actPhase == 2
                         // na praia: no máximo 2 balões de cada vez, e nenhum durante a sua atividade, pra não tampar a cena
                         val falando = npcs.filter { it.state == 1 && it.line.isNotEmpty() }.let { if (room != Room.BEACH) it else if (praiaOcupada) emptyList() else it.take(2) }
@@ -526,6 +571,8 @@ fun InteriorDialog(g: GameState, room: Room, onSleep: () -> Unit = {}, storeIdx:
                         }
                         if (room == Room.BEACH || room == Room.PARK) drawRect(Color(0xFF050B24).copy(alpha = 0.5f * nightF(g.minutes) * (if (room == Room.BEACH) 0.4f else 1f)), Offset.Zero, size)
                         cv.restore()
+                    }
+                    }
                     }
                 }
                 val hint = when (room) {
@@ -547,10 +594,11 @@ fun InteriorDialog(g: GameState, room: Room, onSleep: () -> Unit = {}, storeIdx:
                 if (room == Room.HOME) {
                     fun use(a: Int, x: Float, y: Float) { if (act == 0) { act = a; actPhase = 1; target = Offset(x, y); pending = -1; pendNpc = null; actSpent = 0 } }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedButton(onClick = { use(6, 9f, 10.4f) }, Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) { Text("Ver TV", fontSize = 11.sp) }
-                        OutlinedButton(onClick = { use(4, 2.2f, 10.4f) }, Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) { Text(if (homeTier == 2) "Hidro" else "Banho", fontSize = 11.sp) }
-                        OutlinedButton(onClick = { if (act == 0) { target = Offset(7.5f, 5.4f); g.thirst = min(100.0, g.thirst + 15.0 + 10.0 * homeTier); g.spendTime(5); g.message = "Bebeu algo da geladeira" } }, Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) { Text("Geladeira", fontSize = 11.sp) }
-                        OutlinedButton(onClick = { if (act == 0) homeSub = true }, Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) { Text("Cama", fontSize = 11.sp) }
+                        RoomTile("📺", "Ver TV", Modifier.weight(1f)) { use(6, if (npcs.any { it.name == partnerName }) 8.5f else 9f, 10.4f) }
+                        RoomTile("🚿", if (homeTier == 2) "Hidro" else "Banho", Modifier.weight(1f)) { use(4, 2.2f, 10.4f) }
+                        RoomTile("🥤", "Geladeira", Modifier.weight(1f)) { if (act == 0) { target = Offset(7.5f, 5.4f); g.thirst = min(100.0, g.thirst + 15.0 + 10.0 * homeTier); g.spendTime(5); g.message = "Bebeu algo da geladeira" } }
+                        RoomTile("🛏️", "Cama", Modifier.weight(1f)) { if (act == 0) homeSub = true }
+                        if (friends.any { it.value >= FRIEND_LVL }) RoomTile("📞", "Chamar", Modifier.weight(1f)) { callDlg = true }
                     }
                 }
                 if (room == Room.BEACH) {
@@ -564,7 +612,6 @@ fun InteriorDialog(g: GameState, room: Room, onSleep: () -> Unit = {}, storeIdx:
                         OutlinedButton(onClick = { goP(7) }, Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) { Text("Ver o tempo passar", fontSize = 11.sp) }
                     }
                 }
-                if (room == Room.HOME && friends.any { it.value >= FRIEND_LVL }) OutlinedButton(onClick = { callDlg = true }, Modifier.fillMaxWidth()) { Text("Chamar um amigo pra vir aqui") }
                 if (room == Room.SHOP) Button(onClick = { panel = true }, Modifier.fillMaxWidth()) { Text("Escritório / atender clientes") }
                 if (room == Room.WORKSHOP) Button(onClick = { panel = true }, Modifier.fillMaxWidth()) { Text("Abrir painel da oficina") }
             }
@@ -588,7 +635,13 @@ fun InteriorDialog(g: GameState, room: Room, onSleep: () -> Unit = {}, storeIdx:
     if (panel) {
         if (room == Room.SHOP) CompanyDialog(g, 0) { panel = false } else WorkshopDialog(g) { panel = false }
     }
-    chatNpc?.let { n ->
+    val rom = if (chatNpc != null) loadRomance(prefs) else null
+    chatNpc?.takeIf { rom != null && rom.stage > 0 && rom.partner == it.name }?.let { n ->
+        PartnerDialog(g, prefs, myLook, n.name, onClose = { chatNpc = null }, onWatchTv = if (room == Room.HOME && act == 0) ({
+            chatNpc = null; act = 6; actPhase = 1; target = Offset(8.5f, 10.4f); pending = -1; pendNpc = null; actSpent = 0
+        }) else null)
+    }
+    chatNpc?.takeIf { rom == null || rom.stage == 0 || rom.partner != it.name }?.let { n ->
         FriendChat(g, n.name, friends[n.name] ?: 0, myName, onLevel = { lv -> friends = friends + (n.name to lv); saveFriends(prefs, friends); n.friend = lv >= FRIEND_LVL }, onClose = { chatNpc = null })
     }
     if (zonePanel) ZoneDialog(g, if (room == Room.PARK) 0 else 1) { zonePanel = false }
@@ -614,6 +667,17 @@ fun InteriorDialog(g: GameState, room: Room, onSleep: () -> Unit = {}, storeIdx:
 }
 
 // ------------------------------------------------------------------ cenário
+
+@Composable
+private fun RoomTile(icon: String, label: String, modifier: Modifier, onClick: () -> Unit) {
+    Column(
+        modifier.height(62.dp).background(Color(0xFF20252E), HudShape).border(2.dp, HudYellow, HudShape).clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+    ) {
+        Text(icon, fontSize = 20.sp)
+        Text(label, fontSize = 10.sp, color = HudText, maxLines = 1)
+    }
+}
 
 private fun DrawScope.drawRoom(g: GameState, room: Room, u: Float, t: Float, nCars: Int, sign: String, wind: Float = 0f) {
     fun r(c: Long, x: Float, y: Float, w: Float, h: Float) = drawRect(Color(c), Offset(x * u, y * u), Size(w * u + 1f, h * u + 1f))
@@ -689,10 +753,40 @@ private fun DrawScope.drawRoom(g: GameState, room: Room, u: Float, t: Float, nCa
             val night = g.minutes < 6 * 60 || g.minutes >= 18 * 60
             val tier = sign.toIntOrNull() ?: 0
             homeRoom(tier, night, u)
-            if (wind < 0f) { // TV ligada
-                val tw = floatArrayOf(1.5f, 2.3f, 3.2f)[tier]
-                for (k in 0..3) r(longArrayOf(0xFF4FC3F7, 0xFFFFD54F, 0xFFEF5350, 0xFF66BB6A)[(k + (t * 3f).toInt()) % 4], 13.83f - tw / 2f + k * tw / 4f, 5.5f, tw / 4f, 1f)
-            }
+            if (wind < 0f) drawTv(tier, t, u)
         }
     }
+}
+
+/** TV ligada: futebol, corrida e praia se revezando, com o brilho iluminando a sala. */
+private fun DrawScope.drawTv(tier: Int, t: Float, u: Float) {
+    val tw = intArrayOf(22, 32, 42)[tier]
+    val x = (168 - tw / 2) / 12f; val y = (if (tier == 0) 66 else 63) / 12f
+    val w = (tw - 4) / 12f; val h = (if (tier == 0) 13 else 17) / 12f
+    fun r(c: Long, fx: Float, fy: Float, fw: Float, fh: Float) = drawRect(Color(c), Offset((x + fx * w) * u, (y + fy * h) * u), Size(fw * w * u + 1f, fh * h * u + 1f))
+    val scene = ((t / 2.7f).toInt()) % 3
+    val p = (t * 0.6f) % 1f
+    when (scene) {
+        0 -> {   // futebol
+            for (k in 0..4) r(if (k % 2 == 0) 0xFF3F9E4A else 0xFF4CAF50, k * 0.2f, 0f, 0.2f, 1f)
+            r(0xFFFFFFFF, 0.49f, 0f, 0.02f, 1f); r(0xFFFFFFFF, 0.94f, 0.25f, 0.06f, 0.5f)
+            val bx = 0.1f + p * 0.82f
+            r(0xFFE53935, bx - 0.09f, 0.45f, 0.07f, 0.3f); r(0xFF1E88E5, 0.7f, 0.2f + abs(sin(t * 3f)) * 0.4f, 0.07f, 0.3f)
+            r(0xFFFFFFFF, bx, 0.6f - abs(sin(t * 7f)) * 0.3f, 0.05f, 0.09f)
+        }
+        1 -> {   // corrida
+            r(0xFF9AD7FF, 0f, 0f, 1f, 0.45f); r(0xFF555F68, 0f, 0.45f, 1f, 0.55f)
+            for (k in 0..3) r(0xFFFFFFFF, ((k * 0.3f - t * 1.4f) % 1.2f + 1.2f) % 1.2f * 0.83f, 0.72f, 0.1f, 0.05f)
+            val cx = 0.3f + sin(t * 2f) * 0.1f
+            r(0xFFE53935, cx, 0.52f, 0.3f, 0.18f); r(0xFFE53935, cx + 0.07f, 0.4f, 0.14f, 0.13f)
+            r(0xFF15151A, cx + 0.03f, 0.66f, 0.07f, 0.12f); r(0xFF15151A, cx + 0.21f, 0.66f, 0.07f, 0.12f)
+        }
+        else -> {   // fim de tarde no mar
+            r(0xFFF6A35B, 0f, 0f, 1f, 0.6f); r(0xFFFFE08A, 0.42f, 0.22f + p * 0.2f, 0.16f, 0.25f)
+            r(0xFF2F77C8, 0f, 0.6f, 1f, 0.4f)
+            for (k in 0..4) r(0xFFB9E2FF, ((k * 0.23f + t * 0.12f) % 0.92f), 0.66f + (k % 3) * 0.1f, 0.08f, 0.04f)
+        }
+    }
+    val glow = 0.07f + 0.04f * abs(sin(t * 9f))
+    drawCircle(Color(0xFF9FD8FF).copy(alpha = glow), 2.6f * u, Offset((x + w / 2f) * u, (y + h / 2f) * u))
 }

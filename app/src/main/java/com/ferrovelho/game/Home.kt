@@ -14,6 +14,20 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.drawscope.clipRect
+import kotlin.math.sin
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
@@ -58,62 +72,114 @@ fun canSleep(m: Int): Boolean = m >= SLEEP_FROM || m < 6 * 60
 @Composable
 fun HomeDialog(g: GameState, onSleep: () -> Unit, onClose: () -> Unit) {
     val night = canSleep(g.minutes)
-    Dialog(onDismissRequest = onClose) {
-        Card {
+    val ctx = LocalContext.current
+    val look = remember { loadProfile(ctx.getSharedPreferences("city", android.content.Context.MODE_PRIVATE))?.look ?: randomLook(kotlin.random.Random(1)) }
+    var info by remember { mutableStateOf("") }
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Card(Modifier.fillMaxWidth(0.94f)) {
             Column(
-                Modifier.padding(14.dp),
+                Modifier.padding(14.dp).heightIn(max = 660.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text("Sua casa", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Bedroom(night)
+                Text("🛏️ Seu quarto", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = HudYellow)
+                Text("${g.dateText()}", fontSize = 12.sp)
+                Bedroom(night, look)
+                NeedBar("⚡ Energia", g.energy, Color(0xFFFFD54F))
+                NeedBar("🍔 Fome", g.hunger, Color(0xFFFF8A65))
+                NeedBar("💧 Sede", g.thirst, Color(0xFF4FC3F7))
                 Text(
-                    if (night) "Já é noite. Sua cama tá te chamando..."
-                    else "Ainda é dia. Dá pra descansar até anoitecer.",
+                    info.ifEmpty { if (night) "Já é noite. Sua cama tá te chamando..." else "Ainda é dia. Dá pra cochilar ou esperar anoitecer." },
                     fontSize = 13.sp, textAlign = TextAlign.Center,
                 )
-                if (night) {
-                    Button(onClick = onSleep, Modifier.fillMaxWidth()) { Text("Dormir até as 8h") }
-                } else {
-                    OutlinedButton(
-                        onClick = { g.spendTime(SLEEP_FROM - g.minutes) },
-                        Modifier.fillMaxWidth(),
-                    ) { Text("Esperar anoitecer (19h)") }
+                if (night) BedOption("🌙", "Dormir até as 8h", "Começa um dia novo", true, onSleep)
+                else BedOption("🌆", "Esperar anoitecer", "Pula o tempo até as 19h", true) { g.spendTime(SLEEP_FROM - g.minutes) }
+                BedOption("😴", "Cochilar 2 horas", "+25 de energia", g.energy < 100.0) {
+                    g.spendTime(120); g.energy = kotlin.math.min(100.0, g.energy + 25.0); info = "Que cochilo bom! Energia recuperada."
                 }
-                TextButton(onClick = onClose) { Text("Sair") }
+                TextButton(onClick = onClose, Modifier.fillMaxWidth()) { Text("Levantar") }
             }
         }
     }
 }
 
-/** Quartinho em pixels: cama, janela (com lua à noite), tapete e abajur. */
 @Composable
-private fun Bedroom(night: Boolean) {
-    Canvas(Modifier.fillMaxWidth().height(120.dp)) {
-        val u = size.width / 160f
-        fun r(c: Color, x: Float, y: Float, w: Float, h: Float) = drawRect(c, Offset(x * u, y * u), Size(w * u, h * u))
-        val hh = size.height / u
-        r(if (night) Color(0xFF3B3354) else Color(0xFFF1D9B5), 0f, 0f, 160f, hh * 0.72f)      // parede
-        r(Color(0xFF6D4C41), 0f, hh * 0.72f, 160f, hh * 0.28f)                                  // piso
-        r(Color(0xFF4E342E), 0f, hh * 0.72f, 160f, 2f)                                           // rodapé
-        // janela
-        r(Color(0xFF5D4037), 100f, 12f, 40f, 34f)
-        r(if (night) Color(0xFF0B1030) else Color(0xFF90CAF9), 102f, 14f, 36f, 30f)
-        if (night) {
-            drawCircle(Color(0xFFF5F5DC), 5f * u, Offset(126f * u, 24f * u))
-            r(Color.White, 108f, 20f, 1.5f, 1.5f); r(Color.White, 114f, 34f, 1.5f, 1.5f)
+private fun NeedBar(label: String, value: Double, color: Color) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.width(96.dp), fontSize = 12.sp)
+        LinearProgressIndicator(progress = { (value / 100.0).toFloat().coerceIn(0f, 1f) }, Modifier.weight(1f).height(8.dp), color = color)
+        Text("${value.toInt()}%", Modifier.width(44.dp), fontSize = 12.sp, textAlign = TextAlign.End)
+    }
+}
+
+@Composable
+private fun BedOption(icon: String, title: String, sub: String, enabled: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.4f).background(Color(0xFF20252E), HudShape)
+            .border(2.dp, HudYellow, HudShape).clickable(enabled = enabled, onClick = onClick).padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(icon, fontSize = 24.sp, modifier = Modifier.padding(end = 12.dp))
+        Column {
+            Text(title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = HudYellow)
+            Text(sub, fontSize = 11.sp, color = HudText)
         }
-        r(Color(0xFF5D4037), 119f, 14f, 2f, 30f)
-        // cama
-        r(Color(0xFF5D4037), 10f, 56f, 70f, 8f)
-        r(Color(0xFF5D4037), 10f, 36f, 5f, 28f)
-        r(Color(0xFFECEFF1), 16f, 44f, 14f, 8f)                                                   // travesseiro
-        r(Color(0xFF1E88E5), 16f, 50f, 62f, 9f)                                                   // coberta
-        r(Color(0xFF1565C0), 16f, 50f, 62f, 2f)
-        // tapete e abajur
-        drawOval(Color(0xFFC62828), Offset(90f * u, (hh * 0.8f) * u), Size(50f * u, 12f * u))
-        r(Color(0xFF8D6E63), 84f, 50f, 8f, 14f)
-        r(Color(0xFFFFD54F), 83f, 44f, 10f, 7f)
+    }
+}
+
+/** Quarto em pixels, animado: estrelas piscando, lua, abajur aceso e o seu personagem na cama. */
+@Composable
+private fun Bedroom(night: Boolean, look: Look) {
+    var t by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(Unit) { val start = withFrameNanos { it }; while (true) t = (withFrameNanos { it } - start) / 1e9f }
+    Canvas(Modifier.fillMaxWidth().height(180.dp)) {
+        val u = size.width / 160f
+        val hh = size.height / u
+        val floor = hh * 0.7f
+        fun r(c: Color, x: Float, y: Float, w: Float, h: Float) = drawRect(c, Offset(x * u, y * u), Size(w * u + 0.5f, h * u + 0.5f))
+        r(if (night) Color(0xFF2F2850) else Color(0xFFF1D9B5), 0f, 0f, 160f, floor)
+        for (i in 0 until 16) r(Color(0x12FFFFFF), i * 10f + 4f, 0f, 2f, floor)                  // papel de parede
+        r(Color(0xFF6D4C41), 0f, floor, 160f, hh - floor)
+        var j = floor + 6f
+        while (j < hh) { r(Color(0x30000000), 0f, j, 160f, 0.8f); j += 6f }
+        r(Color(0xFF4E342E), 0f, floor, 160f, 2f)
+        // janela com cortinas
+        r(Color(0xFFF4EBDD), 101f, 8f, 44f, 40f)
+        r(if (night) Color(0xFF0B1030) else Color(0xFF90CAF9), 104f, 11f, 38f, 34f)
+        if (night) {
+            drawCircle(Color(0xFFF5F5DC), 6f * u, Offset(130f * u, 21f * u))
+            for (k in 0..6) if (sin(t * 2f + k * 1.9f) > -0.4f) r(Color.White, 107f + (k * 17) % 32, 14f + (k * 11) % 27, 1.2f, 1.2f)
+        } else {
+            drawCircle(Color(0xFFFFE082), 6f * u, Offset(130f * u, 21f * u))
+            r(Color.White, 108f + (t * 2f) % 20f, 32f, 12f, 4f)
+        }
+        r(Color(0xFFF4EBDD), 122f, 11f, 2f, 34f)
+        r(Color(0xFFB23A48), 96f, 6f, 9f, 46f); r(Color(0xFFB23A48), 141f, 6f, 9f, 46f); r(Color(0xFF5D4037), 94f, 4f, 58f, 3f)
+        // tapete, criado-mudo e abajur
+        drawOval(Color(0xFFC62828), Offset(92f * u, (floor + 8f) * u), Size(60f * u, 14f * u))
+        r(Color(0xFF8D6E63), 80f, floor - 12f, 13f, 14f); r(Color(0xFF5D4037), 82f, floor - 7f, 9f, 1f)
+        if (night) drawCircle(Color(0x33FFD54F), 20f * u, Offset(86.5f * u, (floor - 19f) * u))
+        r(Color(0xFF5D4037), 85.5f, floor - 17f, 2f, 5f); r(Color(0xFFFFD54F), 81f, floor - 25f, 11f, 8f)
+        // cama, travesseiro, personagem e coberta por cima
+        r(Color(0xFF5D4037), 6f, floor - 36f, 6f, 44f); r(Color(0xFF5D4037), 8f, floor - 6f, 70f, 10f)
+        r(Color(0xFFECEFF1), 12f, floor - 14f, 64f, 9f)
+        r(Color(0xFFFFFFFF), 13f, floor - 21f, 20f, 9f)
+        val c = 1.45f * u
+        val breathe = sin(t * 2f) * 0.6f
+        clipRect(0f, 0f, size.width, (floor - 13f) * u) {
+            drawChar(look, 16f * u, (floor - 39f) * u, c, false, 0f, 0f, Pose(closed = night), shadow = false)
+        }
+        r(Color(0xFF1E88E5), 14f, floor - 15f - breathe, 62f, 13f + breathe)
+        r(Color(0xFFBBDEFB), 14f, floor - 15f - breathe, 62f, 3f)
+        r(Color(0xFF1565C0), 14f, floor - 4f, 62f, 2f)
+        r(Color(0xFF5D4037), 76f, floor - 18f, 4f, 26f)
+        if (night) for (k in 0..2) {                                                               // Z Z Z
+            val p = (t * 0.4f + k / 3f) % 1f
+            val x = 40f + p * 22f; val y = floor - 34f - p * 24f; val s = 3f + p * 3f
+            val col = Color.White.copy(alpha = 1f - p)
+            r(col, x, y, s, 1.2f); r(col, x, y + s, s, 1.2f)
+            drawLine(col, Offset((x + s) * u, (y + 0.6f) * u), Offset(x * u, (y + s + 0.6f) * u), 1.2f * u)
+        }
     }
 }
 
