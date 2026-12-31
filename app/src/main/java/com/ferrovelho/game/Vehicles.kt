@@ -298,6 +298,7 @@ class VehSet(
 
         val k2 = if (Gfx.high) 2 else 1
         val out = if (Gfx.high) scale2x(px, w, h).also { clearcoat(it, isPaint, w, h, 1f - sev) } else px
+        if (Gfx.high) relief(out, w * k2, h * k2)
         // contorno escuro em volta da lataria e das rodas
         val ow = w * k2
         val src2 = out.copyOf()
@@ -396,6 +397,12 @@ fun DrawScope.drawVeh(
 
         withTransform({ translate((31 - m.cx).toFloat(), (22 - m.gy).toFloat()) }) {
             // ---- neon + sombra no chão
+            // sombra suave de contato: some aos poucos nas bordas
+            val shadowMid = Offset((m.rear.toFloat() + m.front.toFloat()) / 2f, gy)
+            val shadowR = (m.front.toFloat() - m.rear.toFloat()) / 2f + 5f
+            withTransform({ scale(1f, 0.14f, shadowMid) }) {
+                drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0x99000000), Color(0x44000000), Color.Transparent), shadowMid, shadowR), shadowR, shadowMid)
+            }
             if ("neon" in tuning) {
                 val color = if (m.pack) Color(NEON_COLORS[k.coerceAtLeast(0) % NEON_COLORS.size]) else Color(0xFF00E5FF)
                 neonLight(shapeOf(body, w, h), m.rear.toInt(), m.front.toInt(), dy, gy, color, 0.85f + 0.15f * sin(t * 3f), m.wx, m.d)
@@ -553,6 +560,13 @@ fun DrawScope.drawVeh(
                 drawRect(Color(0xFFB3E5FC), Offset(hrx + 1f, hry), Size(max(1f, hrw - 1f), 1f))
                 drawRect(Color(0xFFFFFFFF), Offset(hrx + hrw - 1f, hry + 1f), Size(1f, max(1f, hrh - 1f)))
                 glow(Offset(hrx + hrw, hry + hrh / 2f), 6f, Color(0xFF40C4FF).copy(alpha = 0.55f))
+            }
+            // brilho da pintura conforme o estado (roughness)
+            if (Gfx.high) paintGloss(shapeOf(body, w, h), dy, cond.average().toFloat(), "pintura_metalica" in tuning || "metalica" in tuning, t)
+            // rastro de movimento atrás do carro andando
+            if (Gfx.high && speed != 0f) for (n in 0 until 4) {
+                val len = 5f + (n * 3 + (t * 30f).toInt()) % 7
+                drawRect(Color.White, Offset(m.rear.toFloat() - len - 2f, gy - 5f - n * 3.5f), Size(len, 0.6f), alpha = 0.3f)
             }
             if ("aerofolio" in tuning && !(m.pack && PACK_KIND[k] == "super")) spoiler(shapeOf(body, w, h), m.rear.toInt(), m.front.toInt(), dy, paintColor, m.pack && PACK_KIND[k] == "hatch")
             if (("escape" in tuning || "turbo" in tuning) && m.pack) {

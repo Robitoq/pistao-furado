@@ -47,7 +47,7 @@ import kotlin.random.Random
 
 private const val WORLD = WORLD_END
 const val VIEW_W = 160f
-private val YARD_X = listOf(520f, 1450f, 2450f, 3500f, 4450f)
+val YARD_X = listOf(520f, 1450f, 2450f, 3500f, 4450f)
 private const val HOME_X = 260f     // casa do personagem
 private const val MEET_X = 2000f    // encontro de carros
 private val NEW_PLACES = listOf(HOME_X, MEET_X, GARAGE_X) + STORE_X + COMPANY_X + LOJA_X + DRAG_X + PROP_X + CLUB_X + EXPANSION_X
@@ -422,6 +422,7 @@ private fun paintChar(l: Look, bot: Int, frame: Int): androidx.compose.ui.graphi
         r(ink, 15, o(12), 1, 1); r(ink, 7, o(12), 3, 1)
     }
     // contorno escuro em volta do desenho
+    relief(px, w, h, 0.8f)
     val out = px.copyOf()
     for (j in 0 until h) for (i in 0 until w) {
         val k = j * w + i
@@ -771,6 +772,22 @@ private fun CityWorld(g: GameState, me: PlayerProfile, spr: CitySprites, prefs: 
     val nearBank by remember { derivedStateOf { abs(px - BANK_X) < 55f } }
     val nearBar by remember { derivedStateOf { abs(px - BAR_X) < 55f } }
     val nearVenda by remember { derivedStateOf { abs(px - VENDA_X) < 50f } }
+    // desempenho: se o celular ficar abaixo de uns 35 FPS por 3 medições seguidas, baixa os gráficos sozinho
+    val perfCtx = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) {
+        var slow = 0
+        while (Gfx.high && slow < 3) {
+            val start = androidx.compose.runtime.withFrameNanos { it }
+            var end = start
+            repeat(90) { end = androidx.compose.runtime.withFrameNanos { it } }
+            slow = if ((end - start) / 90 > 28_000_000L) slow + 1 else 0
+            kotlinx.coroutines.delay(2000)
+        }
+        if (slow >= 3) {
+            Gfx.choose(perfCtx.applicationContext, false)
+            g.message = "Gráficos no modo leve para o jogo rodar liso. Dá para voltar no botão Gráficos."
+        }
+    }
     var eventsDlg by remember { mutableStateOf(false) }
     var pharmaDlg by remember { mutableStateOf(false) }
     var dealerDlg by remember { mutableStateOf(false) }
@@ -1028,6 +1045,8 @@ private fun CityWorld(g: GameState, me: PlayerProfile, spr: CitySprites, prefs: 
             if (Gfx.high) {
                 skyline(-spread, 0.28f)
                 skyline(spread, 0.28f)
+                skyline(-spread * 2f, 0.12f)    // segundo anel: fundo mais fora de foco
+                skyline(spread * 2f, 0.12f)
             }
             haze(oy, s, night)
 
@@ -1229,6 +1248,8 @@ private fun CityWorld(g: GameState, me: PlayerProfile, spr: CitySprites, prefs: 
                 drawRoupa(roupaOpen(g), cam, s, paint)
                 drawBarber(cam, s, paint)
                 drawExtras(g, cam, s, paint)
+                wetRoad(cam, s, g.minutes, g.day, (System.nanoTime() % 100_000_000_000L) / 1e9f, lamps)
+                groundEffects(cam, s, g.minutes, g.day, (System.nanoTime() % 100_000_000_000L) / 1e9f, lamps)
                 drawLots(lots, lotClock, obraWork, cam, s, t, paint)
             }
 
@@ -1459,6 +1480,8 @@ private fun CityWorld(g: GameState, me: PlayerProfile, spr: CitySprites, prefs: 
                     bubble(paint, line, wx, if (sayNow != null) 70f else 84f, cam, s)
                 }
             }
+            lampBloom(cam, s, g.minutes, lamps)
+            sceneEffects(cam, s, g.minutes, (System.nanoTime() % 100_000_000_000L) / 1e9f)
             rain(g.day, (System.nanoTime() % 100_000_000_000L) / 1e9f)
         }
         Column(Modifier.align(Alignment.TopCenter)) {

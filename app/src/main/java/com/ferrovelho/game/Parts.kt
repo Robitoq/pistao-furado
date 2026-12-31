@@ -115,3 +115,20 @@ fun DrawScope.neonLight(s: Shape2D, rear: Int, front: Int, dy: Int, ground: Floa
     tube(color.copy(alpha = 0.95f), 0f, 1.2f)
     tube(Color.White.copy(alpha = 0.7f * pulse), -1f, 0.5f)
 }
+
+/** Roughness em 2D: lataria boa reflete (linha de brilho e faixa que corre); lataria ruim fica fosca. */
+fun DrawScope.paintGloss(s: Shape2D, dy: Int, cond: Float, metallic: Boolean, t: Float) {
+    val gloss = ((cond - 40f) / 60f).coerceIn(0f, 1f)
+    if (gloss <= 0f) return
+    val w = s.top.size
+    val sweep = (t * 22f) % (w * 2f)
+    for (x in 0 until w) {
+        val top = s.top[x]
+        val bottom = s.bottom[x]
+        if (top < 0 || bottom - top < 6) continue
+        val belt = top + (bottom - top) * 11 / 20          // vinco da lateral, abaixo dos vidros
+        dot(Color.White.copy(alpha = 0.28f * gloss), x, belt + dy)
+        val near = 1f - kotlin.math.abs(x - sweep) / 5f
+        if (near > 0f) dot(Color.White.copy(alpha = near * gloss * if (metallic) 0.6f else 0.3f), x, belt - 2 + dy, 1, 4)
+    }
+}
