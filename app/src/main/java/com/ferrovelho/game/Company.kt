@@ -1,5 +1,6 @@
 package com.ferrovelho.game
 
+import androidx.compose.foundation.border
 import android.graphics.Paint
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -325,8 +326,10 @@ fun SummaryDialog(g: GameState, onClose: () -> Unit) {
 
 @Composable
 fun CompanyDialog(g: GameState, idx: Int, onClose: () -> Unit) {
+    var noPc by remember { mutableStateOf(false) }
+    if (idx != 0 && idx in g.companies && !noPc) { OfficeScene(g.empName(idx), 5, { noPc = true }, onClose); return }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxSize()) {
+        Surface(Modifier.fillMaxSize().background(Color(0xFF111216)).padding(10.dp).border(3.dp, Color(0xFF40C4FF))) {
             Column(
                 Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -715,8 +718,10 @@ fun DrawScope.drawDragStrip(cam: Float, s: Float, t: Float, p: Paint) {
 @Composable
 fun LojaDialog(g: GameState, lot: Int, onClose: () -> Unit) {
     var nome by remember { mutableStateOf("") }
+    var noPc by remember { mutableStateOf(false) }
+    if (g.lojas[lot] != null && !noPc) { OfficeScene(lojaLabel(g, lot), (g.lojas[lot] ?: 0).coerceIn(0, 4), { noPc = true }, onClose); return }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxSize()) {
+        Surface(Modifier.fillMaxSize().background(Color(0xFF111216)).padding(10.dp).border(3.dp, Color(0xFF40C4FF))) {
             Column(
                 Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),

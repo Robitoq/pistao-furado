@@ -1819,20 +1819,7 @@ private fun YardTalk(g: GameState, yi: Int, pname: String, female: Boolean, firs
                     Button(onClick = { idx += 1; speech = lines[idx] }, Modifier.align(Alignment.End)) { Text("Continuar ▶") }
                 } else if (y == null) {
                     Text("Seu dinheiro: ${brl(g.money)}", fontSize = 12.sp)
-                    val list = g.yards.getOrNull(yi).orEmpty()
-                    if (list.isEmpty()) Text("Nada sobrou aqui hoje. Passe o dia!")
-                    Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        list.forEach { c ->
-                            val m = CATALOG[c.model]
-                            Row(
-                                Modifier.fillMaxWidth().clickable { picked = c; speech = "Esse aí? Boa escolha. Quanto você paga?" }.padding(4.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                CarArt(m.body, c.color, emptyList(), c.cond, Modifier.width(72.dp).height(32.dp))
-                                Column { Text("${m.fullName} ${c.year}", fontSize = 13.sp); Text(brl(c.price), fontSize = 12.sp) }
-                            }
-                        }
-                    }
+                    YardScene(g.yards.getOrNull(yi).orEmpty(), { picked = it; speech = "Esse aí? Boa escolha. Quanto você paga?" }, onClose)
                     TextButton(onClick = onClose) { Text("Sair") }
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

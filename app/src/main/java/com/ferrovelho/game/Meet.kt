@@ -142,11 +142,13 @@ fun CarMeetDialog(g: GameState, pname: String, look: Look, onClose: () -> Unit) 
     val alreadyToday = g.meetDay == g.day && results == null
     val isOpen = g.minutes >= MEET_START
 
+    var lista by remember { mutableStateOf(false) }
     // Os jurados avaliam (o encontro só "vale" no fim: se fechar antes, nada é gasto)
     LaunchedEffect(chosen) {
         val car = chosen ?: return@LaunchedEffect
         Voice.speak("Os jurados estão avaliando os carros.", 1f, 1f)
-        delay(2600)
+        lista = false
+        delay(9000)
         val me = MeetCar(pname, look, true, car.model, car.year, car.color, car.cond, car.tuning)
         val all = field + me
         val sorted = all.mapIndexed { i, mc ->
@@ -174,6 +176,12 @@ fun CarMeetDialog(g: GameState, pname: String, look: Look, onClose: () -> Unit) 
 
     val busy = chosen != null && results == null
 
+    if (isOpen && !lista) {
+        val car = chosen
+        val mine = car?.let { MeetCar(pname, look, true, it.model, it.year, it.color, it.cond, it.tuning) }
+        MeetScene(g.day, field, mine, results, if (car == null && !alreadyToday) ({ lista = true }) else null, onClose)
+        return
+    }
     Dialog(
         onDismissRequest = { if (!busy) onClose() },
         properties = DialogProperties(usePlatformDefaultWidth = false),
