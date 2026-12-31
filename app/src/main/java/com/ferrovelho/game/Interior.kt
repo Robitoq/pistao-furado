@@ -463,7 +463,9 @@ fun InteriorDialog(g: GameState, room: Room, onSleep: () -> Unit = {}, storeIdx:
                             }
                         })
                         fun compPose(n: Npc) = items.add(n.y to {
-                            if (act == 1) {
+                            if (room == Room.BEACH) {
+                                drawBeachAct(act, n.look, if (act == 1) n.x + 2.5f else n.x, n.y, u, cu, n.face < 0, time)
+                            } else if (act == 1) {
                                 val bb = sin(time * 4f + n.x) * 0.15f
                                 drawChar(n.look, (n.x - 6f * cu / u) * u, (n.y + bb) * u - 24.8f * cu, cu, n.face < 0, 1f, time * 6f)
                                 drawRect(Color(0xAA3FA9F5), Offset((n.x - 1.3f) * u, (n.y - 1.2f + bb) * u), Size(2.6f * u, 1.5f * u))
@@ -474,7 +476,8 @@ fun InteriorDialog(g: GameState, room: Room, onSleep: () -> Unit = {}, storeIdx:
                         npcs.forEach { n -> if (n.comp && act != 0 && actPhase == 2 && (act == 1 || act == 2 || act == 6 || act == 7)) compPose(n) else person(n) }
                         if (act != 0 && actPhase == 2) {
                             val bob = sin(time * 4f) * 0.15f
-                            when (act) {
+                            if (room == Room.BEACH) items.add(me.y to { drawBeachAct(act, myLook, me.x, me.y, u, cu, me.face < 0, time) })
+                            else when (act) {
                                 1 -> items.add(me.y to {
                                     drawChar(myLook, (me.x - 6f * cu / u) * u, (me.y + bob) * u - 24.8f * cu, cu, me.face < 0, 1f, time * 6f)
                                     drawRect(Color(0xAA3FA9F5), Offset((me.x - 1.3f) * u, (me.y - 1.2f + bob) * u), Size(2.6f * u, 1.5f * u))
@@ -507,7 +510,7 @@ fun InteriorDialog(g: GameState, room: Room, onSleep: () -> Unit = {}, storeIdx:
                         items.sortBy { it.first }
                         items.forEach { it.second() }
                         // balões por cima de tudo
-                        if (act != 0 && actPhase == 2) tag(when (act) { 1 -> "Que água gelada!"; 2 -> "Ahh, que sol bom..."; 3 -> "Esperando o vento passar..."; 5 -> "Esse som tá demais!"; 6 -> "Que paz... só ouvindo o ambiente."; 7 -> "Olha como o tempo voa..."; else -> "Banho quentinho!" }, me.x * u, (me.y - 2.8f) * u, u * 0.46f, Color.White, Color.Black, Color.Black)
+                        if (act != 0 && actPhase == 2) tag(when (act) { 1 -> "Que água gelada!"; 2 -> "Ahh, que sol bom..."; 3 -> "Esperando o vento passar..."; 5 -> "Esse som tá demais!"; 6 -> "Que paz... só ouvindo o ambiente."; 7 -> "Olha como o tempo voa..."; else -> "Banho quentinho!" }, me.x * u, (if (room == Room.BEACH && act == 1) 1.6f else me.y - 2.8f) * u, u * 0.46f, Color.White, Color.Black, Color.Black)
                         npcs.filter { it.friend && it.line.isEmpty() }.forEach { n -> tag("" + n.name, n.x * u, (n.y - 2.6f) * u, u * 0.4f, Color(0xFFFFF9C4), Color.Black, Color.Black) }
                         npcs.forEach { n ->
                             if (n.state == 1 && n.line.isNotEmpty()) tag(n.line, n.x * u, (n.y - 2.7f) * u, u * 0.46f, Color.White, Color.Black, Color.Black)
@@ -534,16 +537,7 @@ fun InteriorDialog(g: GameState, room: Room, onSleep: () -> Unit = {}, storeIdx:
                 }
                 if (room == Room.BEACH) {
                     fun go(a: Int, x: Float, y: Float) { if (act == 0) { act = a; actPhase = 1; target = Offset(x, y); pending = -1; pendNpc = null; actSpent = 0 } }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedButton(onClick = { go(1, 8f, 5.1f) }, Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) { Text("Nadar", fontSize = 11.sp) }
-                        OutlinedButton(onClick = { go(2, 4.5f, 9f) }, Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) { Text("Sol", fontSize = 11.sp) }
-                        OutlinedButton(onClick = { go(3, 8f, 8f) }, Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) { Text("Vento", fontSize = 11.sp) }
-                        OutlinedButton(onClick = { go(4, 10.4f, 7.6f) }, Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) { Text("Banho", fontSize = 11.sp) }
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedButton(onClick = { go(6, 7f, 8.6f) }, Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) { Text("Sentar na areia", fontSize = 11.sp) }
-                        OutlinedButton(onClick = { go(7, 7f, 8.6f) }, Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) { Text("Ver o tempo passar", fontSize = 11.sp) }
-                    }
+                    BeachMenu { a, x, y -> go(a, x, y) }
                 }
                 if (room == Room.PARK) {
                     fun goP(a: Int) { if (act == 0) { act = a; actPhase = 1; target = Offset(3f, 7.0f); pending = -1; pendNpc = null; actSpent = 0 } }
@@ -671,27 +665,8 @@ private fun DrawScope.drawRoom(g: GameState, room: Room, u: Float, t: Float, nCa
             tag("PIPOCA", 13.7f * u, 4.2f * u, u * 0.4f, Color.White, Color.Black, Color.Black)
         }
         Room.BEACH -> {
-            val nf = nightF(g.minutes)
-            val warm = 4f * nf * (1f - nf)
-            val skyC = lerp(lerp(Color(0xFF9AD7FF), Color(0xFF14204A), nf), Color(0xFFFF9A6B), warm * 0.6f)
-            val seaC = lerp(lerp(Color(0xFF1E88E5), Color(0xFF0D2B5C), nf), Color(0xFFD1704A), warm * 0.3f)
-            drawRect(skyC, Offset(0f, 0f), Size(GW * u + 1f, 1.2f * u + 1f))
-            drawRect(seaC, Offset(0f, 1.2f * u), Size(GW * u + 1f, 3f * u + 1f))
-            if (g.minutes in (6 * 60) until (19 * 60)) {
-                drawCircle(Color(0xFFFFF176), 0.5f * u, Offset((2f + (g.minutes - 360) / 780f * 12f) * u, 0.65f * u))
-            } else {
-                val mt = ((g.minutes - 19 * 60 + 1440) % 1440) / 660f
-                drawCircle(Color(0xFFF5F5F5), 0.4f * u, Offset((2f + mt.coerceIn(0f, 1f) * 12f) * u, 0.65f * u))
-            }
-            for (k in 0 until 7) r(0xFFBBDEFB, ((k * 2.6f + t * 1.4f) % 17f) - 1f, 1.7f + (k % 3) * 0.9f, 1.4f, 0.12f)
-            r(0xFFFFFFFF, 0f, 4.1f + sin(t * 1.5f) * 0.1f, GW, 0.25f)
-            r(0xFFF2D49B, 0f, 4.4f, GW, 7.6f)
-            for (k in 0 until 30) r(0xFFE0BE7C, ((k * 41) % 155) / 10f, 4.8f + ((k * 29) % 70) / 10f, 0.15f, 0.1f)
-            r(0xFFFFFFFF, 3f, 8.4f, 3f, 1.3f); r(0xFFE53935, 3.5f, 8.4f, 0.6f, 1.3f); r(0xFFE53935, 4.8f, 8.4f, 0.6f, 1.3f)   // toalha
-            r(0xFF5D4037, 4.4f, 5.6f, 0.2f, 2.8f); drawCircle(Color(0xFFFDD835), 1.6f * u, Offset(4.5f * u, 5.6f * u)); r(0xFFF2D49B, 2.8f, 5.6f, 3.5f, 0.1f)
-            r(0xFF90A4AE, 10.3f, 4.6f, 0.2f, 2.2f); r(0xFF90A4AE, 10f, 4.6f, 0.9f, 0.15f)   // chuveiro
-            r(0xFF8D6E63, 12f, 4.6f, 3.6f, 2.4f); r(0xFF00ACC1, 11.8f, 4.3f, 4f, 0.5f)       // quiosque
-            tag("QUIOSQUE", 13.8f * u, 4.2f * u, u * 0.4f, Color.White, Color.Black, Color.Black)
+            drawBeach(g.minutes, u, t)
+            tag("QUIOSQUE", 13.8f * u, 2.9f * u, u * 0.4f, Color.White, Color.Black, Color.Black)
         }
         Room.HOME -> {
             val night = g.minutes < 6 * 60 || g.minutes >= 18 * 60

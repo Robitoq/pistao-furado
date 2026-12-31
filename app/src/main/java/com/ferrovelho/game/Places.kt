@@ -520,20 +520,7 @@ private fun ColumnScope.WorkshopBody(g: GameState) {
         }
     }
     if (car != null) {
-        Box(Modifier.fillMaxWidth().height(140.dp).clip(RoundedCornerShape(12.dp))) {
-            Canvas(Modifier.matchParentSize()) {
-                drawRect(Brush.verticalGradient(listOf(Color(0xFF455A64), Color(0xFF263238))), size = Size(size.width, size.height * 0.72f))
-                drawRect(Color(0xFF1C2327), Offset(0f, size.height * 0.72f), Size(size.width, size.height * 0.28f))
-                drawRect(Color(0xFFFFC107), Offset(0f, size.height * 0.72f), Size(size.width, 4f))
-                // painel de ferramentas na parede
-                val u = size.width / 160f
-                drawRect(Color(0xFF37474F), Offset(8f * u, 10f * u), Size(44f * u, 24f * u))
-                for (k in 0..4) drawRect(listOf(Color(0xFFE53935), Color(0xFFFFC107), Color(0xFF90A4AE), Color(0xFF1E88E5), Color(0xFF43A047))[k], Offset((11f + k * 8f) * u, 13f * u), Size(3f * u, 16f * u))
-                drawRect(Color(0xFFD32F2F), Offset(120f * u, 12f * u), Size(30f * u, 26f * u))
-                drawRect(Color(0xFFB71C1C), Offset(120f * u, 22f * u), Size(30f * u, 2f * u))
-            }
-            CarArt(CATALOG[car.model].body, car.color, car.tuning, car.cond, Modifier.align(Alignment.BottomCenter).fillMaxWidth(0.75f).height(100.dp).padding(bottom = 4.dp))
-        }
+        Garage3D(car)
         val invested = car.paid + car.spent
         Text("Pago ${brl(car.paid)} • Oficina ${brl(car.spent)} • Total ${brl(invested)} • Vale ${brl(g.marketValue(car))}", fontSize = 11.sp)
         Text(

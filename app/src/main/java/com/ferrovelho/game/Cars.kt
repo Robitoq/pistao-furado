@@ -8,10 +8,12 @@ enum class Body(val pk: Int = -1) {
     BOXY, COMPACT, WAGON, MPV, HATCH, SEDAN, SUV, PICKUP, COUPE, CLASSIC, VAN, BEETLE, SUPER,
     UNO, GOL, NOTCH, OPALA, MUSCLE, P911, JEEP, MINI,
     // ---- sprites dos packs (gerado: tools/gen/build_packs.sh -> packs_out/body_enum.txt)
-    P_FUSCA(27), P_KOMBI(28), P_UNO(29), P_GOL_Q(30), P_GOL_G4(31), P_CORSA(32), P_PALIO(33), P_STRADA(34), P_SIENA(35), P_CIVIC(36), P_COROLLA(37), P_ETIOS(38), P_OPALA(39), P_CHEVETTE(40), P_MAVERICK(41), P_DELREY(42), P_VOYAGE(43), P_SANTANA(44), P_MONZA(45), P_OMEGA(46), P_KADETT(47), P_LOGUS(48), P_TEMPRA(49), P_P206(50), P_HB20(51), P_SANDERO(52), P_DUSTER(53), P_ECOSPORT(54), P_TRACKER(55), P_CRETA(56), P_COMPASS(57), P_RENEGADE(58), P_F1000(59), P_C10(60), P_D20(61), P_RANGER(62), P_S10(63), P_AMAROK(64), P_HILUX(65), P_MB1113(66), P_ONIBUS(67), P_ESCOLAR(68), P_MOTO_CG(69), P_MOTO_TITAN(70), P_MOTO_FAN(71), P_MOTO_BIZ(72), P_MOTO_ENTREGA(73), P_VAN(74), P_L_PORSCHE(75), P_L_FERRARI(76), P_L_LAMBO(77), P_L_BUGATTI(78), P_L_MCLAREN(79), P_L_ROLLS(80), P_L_BMW(81), P_L_MERCEDES(82), P_L_AUDI(83), P_L_LEXUS(84), P_L_MASERATI(85), P_L_BENTLEY(86), P_L_JAGUAR(87), P_L_TESLA(88), P_L_RANGEROVER(89), P_L_CADILLAC(90), P_L_CORVETTE(91), P_L_VIPER(92), P_L_MCLAREN_F1(93), P_L_KOENIGSEGG(94), P_L_PAGANI(95), P_L_ASTON(96), P_L_SENNA(97), P_L_REVUELTO(98);
+    P_FUSCA(27), P_KOMBI(28), P_UNO(29), P_GOL_Q(30), P_GOL_G4(31), P_CORSA(32), P_PALIO(33), P_STRADA(34), P_SIENA(35), P_CIVIC(36), P_COROLLA(37), P_ETIOS(38), P_OPALA(39), P_CHEVETTE(40), P_MAVERICK(41), P_DELREY(42), P_VOYAGE(43), P_SANTANA(44), P_MONZA(45), P_OMEGA(46), P_KADETT(47), P_LOGUS(48), P_TEMPRA(49), P_P206(50), P_HB20(51), P_SANDERO(52), P_DUSTER(53), P_ECOSPORT(54), P_TRACKER(55), P_CRETA(56), P_COMPASS(57), P_RENEGADE(58), P_F1000(59), P_C10(60), P_D20(61), P_RANGER(62), P_S10(63), P_AMAROK(64), P_HILUX(65), P_MB1113(66), P_ONIBUS(67), P_ESCOLAR(68), P_MOTO_CG(69), P_MOTO_TITAN(70), P_MOTO_FAN(71), P_MOTO_BIZ(72), P_MOTO_ENTREGA(73), P_VAN(74), P_L_PORSCHE(75), P_L_FERRARI(76), P_L_LAMBO(77), P_L_BUGATTI(78), P_L_MCLAREN(79), P_L_ROLLS(80), P_L_BMW(81), P_L_MERCEDES(82), P_L_AUDI(83), P_L_LEXUS(84), P_L_MASERATI(85), P_L_BENTLEY(86), P_L_JAGUAR(87), P_L_TESLA(88), P_L_RANGEROVER(89), P_L_CADILLAC(90), P_L_CORVETTE(91), P_L_VIPER(92), P_L_MCLAREN_F1(93), P_L_KOENIGSEGG(94), P_L_PAGANI(95), P_L_ASTON(96), P_L_SENNA(97), P_L_REVUELTO(98),
+    // ---- desenho próprio em 2D (CarModels.kt)
+    M_MOBI(99), M_FOX(100), M_ARGO(101), M_AGILE(102), M_HB20S(103), M_C3(104), M_TORO(105), M_PICASSO(106), M_XR3(107), M_PASSAT(108), M_SEAL(109), M_CHEROKEE(110);
 
     /** tipo de veículo do pack ("hatch", "sedan", "pickup", "suv", "super", "bus"...) ou "" se não for do pack */
-    val packKind: String get() = if (pk >= P_BASE) PACK_KIND[pk - P_BASE] else ""
+    val packKind: String get() = if (pk >= MODEL_BASE) MODELS[pk - MODEL_BASE].kind else if (pk >= P_BASE) PACK_KIND[pk - P_BASE] else ""
 }
 
 enum class Cat(val label: String) {
@@ -94,6 +96,19 @@ private val PACK_SHAPE: Map<String, Body> = mapOf(
     "AMG GT" to Body.P_L_MERCEDES,
     "R8" to Body.P_L_AUDI,
     "Corvette" to Body.P_L_CORVETTE,
+    "Gol GTI" to Body.P_GOL_Q,
+    "Mobi" to Body.M_MOBI,
+    "Fox" to Body.M_FOX,
+    "Argo" to Body.M_ARGO,
+    "Agile" to Body.M_AGILE,
+    "HB20S" to Body.M_HB20S,
+    "C3" to Body.M_C3,
+    "Toro" to Body.M_TORO,
+    "Xsara Picasso" to Body.M_PICASSO,
+    "Escort XR3" to Body.M_XR3,
+    "Passat" to Body.M_PASSAT,
+    "Seal" to Body.M_SEAL,
+    "Grand Cherokee" to Body.M_CHEROKEE,
 )
 
 /** Silhueta própria por modelo (o que não estiver aqui usa a carroceria genérica da linha). */

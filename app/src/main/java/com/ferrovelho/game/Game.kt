@@ -57,6 +57,10 @@ class Tuning(
 val TUNING_CATS = listOf("Desempenho", "Visual", "Interior", "Pintura")
 
 val TUNINGS = listOf(
+    Tuning("sub", "Caixa de grave (subwoofer)", 900, 0.02, 0.015, "Interior", "Caixa de som no porta-malas."),
+    Tuning("corneta", "Cornetas de paredão", 700, 0.015, 0.01, "Interior", "Cornetas no porta-malas."),
+    Tuning("modulo", "Módulo amplificador e fiação", 800, 0.015, 0.012, "Interior", "Módulo de som com a fiação no porta-malas."),
+    Tuning("filtro", "Filtro de ar esportivo", 600, 0.012, 0.01, "Desempenho", "Aparece no motor, mais fôlego.", 0.03, 4.0),
     Tuning("turbo", "🚀 Kit turbo", 6000, 0.120, 0.100, "Desempenho", "Mais aceleração e velocidade final.", 0.25, 45.0),
     Tuning("escape", "💨 Escapamento esportivo", 1500, 0.030, 0.025, "Desempenho", "Mais fôlego no motor e som mais grosso.", 0.05, 12.0),
     Tuning("rodas", "🛞 Rodas esportivas", 2000, 0.050, 0.040, "Desempenho", "Rodas leves: mais tração e visual novo.", 0.02, 10.0),

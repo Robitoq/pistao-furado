@@ -58,7 +58,12 @@ private fun mixRgb(a: Int, b: Int, t: Float): Int {
 }
 
 /** medidas do sprite i (0..26 = originais, 27.. = packs) */
-fun vmeta(i: Int): VMeta = if (i < V_COUNT) VMETA[i.coerceAtLeast(0)] else PMETA[(i - V_COUNT).coerceIn(0, P_COUNT - 1)]
+fun vmeta(i: Int): VMeta = if (i >= MODEL_BASE) modelMeta(i - MODEL_BASE) else if (i < V_COUNT) VMETA[i.coerceAtLeast(0)] else PMETA[(i - V_COUNT).coerceIn(0, P_COUNT - 1)]
+
+/** total de sprites: originais + packs + modelos desenhados em CarModels.kt */
+val V_ALL: Int get() = MODEL_BASE + MODELS.size
+
+private val CLASSIC_WHEELS = setOf("fusca", "kombi", "opala", "chevette", "maverick", "delrey")
 
 /** curva de sombreado da pintura dos sprites dos packs: v = luminância relativa codificada (128 = tom base) */
 private fun shadePack(base: Int, v: Int): Int {
@@ -104,7 +109,7 @@ class VehSet(
 
     /** Sprite recolorido (+ desgaste) com cache. paint = ARGB da cor da pintura. bucket = 0..10 (desgaste da lataria). */
     fun painted(idx: Int, paint: Int, bucket: Int, deco: Int): ImageBitmap {
-        val i = idx.coerceIn(0, V_TOTAL - 1)
+        val i = idx.coerceIn(0, V_ALL - 1)
         val rgb = paint and 0xFFFFFF
         val b = bucket.coerceIn(0, 10)
         // deco: 0 nada, 1 faixa, 2..7 adesivos do pack; +8 = insulfilm (vidro escuro nos sprites do pack)
@@ -119,7 +124,12 @@ class VehSet(
 
     private fun bake(i: Int, rgbIn: Int, bucket: Int, decoIn: Int): ImageBitmap {
         val m = vmeta(i)
-        val src = if (m.pack) (partBmp("pb${i - P_BASE}") ?: Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)) else raw[i]
+        val isModel = i >= MODEL_BASE
+        val artePack = m.pack || isModel
+        val src = if (isModel) {
+            val doador = DOADOR[i - MODEL_BASE]
+            modelSource(i - MODEL_BASE, partBmp("pb${doador - P_BASE}") ?: Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888), vmeta(doador))
+        } else if (m.pack) (partBmp("pb${i - P_BASE}") ?: Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)) else raw[i]
         val w = src.width
         val h = src.height
         val px = IntArray(w * h)
@@ -144,7 +154,7 @@ class VehSet(
             val g = (c shr 8) and 255
             val bl = c and 255
             if (g != 0 || r != bl) continue
-            val rgb = if (m.pack) { if (r > 0) shadePack(base, r) else -1 } else when (r) {
+            val rgb = if (artePack) { if (r > 0) shadePack(base, r) else -1 } else when (r) {
                 255 -> p0
                 230 -> p1
                 200 -> base
@@ -170,7 +180,7 @@ class VehSet(
         }
 
         // ---- insulfilm (sprites do pack): vidro semitransparente fica escuro e quase opaco
-        if (m.pack && film) {
+        if (artePack && film) {
             for (k in px.indices) {
                 val a = px[k] ushr 24
                 if (a in 1..254) px[k] = (0xEB shl 24) or 0x0B0E14
@@ -369,7 +379,8 @@ fun DrawScope.drawVeh(
     t: Float, driver: Look?, rot: Float, speed: Float,
 ) {
     try {
-        val i = idx.coerceIn(0, V_TOTAL - 1)
+        val i = idx.coerceIn(0, V_ALL - 1)
+        val isModel = i >= MODEL_BASE
         val m = vmeta(i)
         val k = i - P_BASE          // índice dentro dos packs (só vale se m.pack)
         fun part(k: Int): Int = cond.getOrElse(k) { 100 }
@@ -388,7 +399,7 @@ fun DrawScope.drawVeh(
         if (flat) dy += 1
         dy = min(dy, 4)
         val deco = (if ("adesivo" in tuning) (if (m.pack) 2 + (k % 6) else 1) else 0) +
-            (if (m.pack && "pelicula" in tuning) 8 else 0)
+            (if ((m.pack || isModel) && "pelicula" in tuning) 8 else 0)
         val body = set.painted(i, paintColor.toArgb(), bucket, deco)
         val w = m.w
         val h = m.h
@@ -420,7 +431,7 @@ fun DrawScope.drawVeh(
 
             // ---- interior, banco e motorista (atrás da carroceria: só aparecem pelo vidro)
             if (m.cab) {
-                val interIm = if (m.pack) set.packInterior(k) else set.interior[i]
+                val interIm = if (isModel) null else if (m.pack) set.packInterior(k) else set.interior[i]
                 if (interIm != null) img(interIm, 0, 0, w, h, 0, dy)
                 val hx = m.head[0]
                 val hy = m.head[1] + dy
@@ -460,9 +471,9 @@ fun DrawScope.drawVeh(
             }
 
             // ---- poço das rodas (escuro, atrás da carroceria: aparece pelo arco recortado)
-            if (m.pack) {
+            if (m.pack || isModel) {
                 // sprites do pack: o recorte na lataria é um disco do tamanho da roda; atrás dele, um disco escuro (moto não tem poço)
-                if (PACK_KIND[k] != "moto") {
+                if (isModel || PACK_KIND[k] != "moto") {
                     for (wi in m.wx.indices) {
                         drawCircle(Color(0xFF0C0D10), m.d / 2f + 0.5f, Offset(m.wx[wi] + m.d / 2f, m.wy[wi] + m.d / 2f + dy))
                     }
@@ -481,41 +492,28 @@ fun DrawScope.drawVeh(
                 }
             }
 
-            // ---- RODAS: quadro de giro, borrado em alta velocidade, furado, gasto, esportiva, enferrujada
+            // ---- RODAS (redesenhadas em 2D, ver Wheels.kt)
             val sport = "rodas" in tuning
-            val fr = if (speed > 62f) 6 else (((rot / 0.95f).toInt() % 6) + 6) % 6
-            val worn = tire < 55
-            if (m.pack) {
-                // pack: atlas próprio do carro (4 linhas: normal, gasta, enferrujada, furada) ou rodas esportivas do pack de tunagem
-                val d = m.d
-                val wd = d.coerceIn(8, 14)
-                val atlas = if (sport) set.sportWheels(d) else set.packWheels(k)
-                if (atlas != null) {
-                    for (wi in m.wx.indices) {
-                        val isFlat = flat && wi == 0 && !sport
-                        if (sport) {
-                            img(atlas, fr * wd, (k % 6) * wd, wd, wd, m.wx[wi] + (d - wd) / 2, m.wy[wi] + (d - wd) / 2)
-                        } else {
-                            val row = if (isFlat) 3 else if (sev > 0.5f) 2 else if (worn) 1 else 0
-                            img(atlas, (if (isFlat) 0 else fr) * d, row * d, d, d, m.wx[wi], m.wy[wi])
-                        }
-                    }
-                }
-                if ("rebaixada" in tuning) {
-                    // mola colorida do coilover aparecendo no vão da roda
-                    val cc = Color(COIL_COLORS[k % COIL_COLORS.size])
-                    for (wi in m.wx.indices) drawRect(cc, Offset(m.wx[wi] + d / 2f, (m.wy[wi] + dy - 1).toFloat()), Size(2f, max(2, dy + 1).toFloat()))
-                }
-            } else {
-                val ai = when (m.d) { 9 -> 0; 11 -> 1; else -> 2 }
-                val atlas = set.wheels[ai]
-                val d = m.d
-                val kind = if (sport) 1 else if (sev > 0.5f) 2 else 0
-                for (wi in m.wx.indices) {
-                    val isFlat = flat && wi == 0
-                    val row = if (isFlat) 6 + kind else kind * 2 + (if (worn) 1 else 0)
-                    img(atlas, (if (isFlat) 0 else fr) * d, row * d, d, d, m.wx[wi], m.wy[wi])
-                }
+            val fr = if (speed > 62f) WHEEL_BLUR else (((rot / 0.475f).toInt() % WHEEL_FRAMES) + WHEEL_FRAMES) % WHEEL_FRAMES
+            val rim = when {
+                m.pack && PACK_KIND[k] == "moto" -> Rim.MOTO
+                sport -> Rim.ESPORTIVA
+                m.pack && (PACK_KIND[k] == "truck" || PACK_KIND[k] == "bus") -> Rim.ACO
+                m.name in CLASSIC_WHEELS || (isModel && i - MODEL_BASE == 9) -> Rim.CLASSICA
+                else -> Rim.LIGA
+            }
+            for (wi in m.wx.indices) {
+                val isFlat = flat && wi == 0
+                val im = wheelImage(m.d, rim, if (isFlat) 0 else fr, tire < 55, sev > 0.5f && !sport, isFlat)
+                drawImage(
+                    im, IntOffset.Zero, IntSize(im.width, im.height), IntOffset(m.wx[wi], m.wy[wi]), IntSize(m.d, m.d), 1f,
+                    androidx.compose.ui.graphics.drawscope.Fill, null, BlendMode.SrcOver, FilterQuality.None,
+                )
+            }
+            if ("rebaixada" in tuning && m.pack) {
+                // mola colorida do coilover aparecendo no vão da roda
+                val cc = Color(COIL_COLORS[k % COIL_COLORS.size])
+                for (wi in m.wx.indices) drawRect(cc, Offset(m.wx[wi] + m.d / 2f, (m.wy[wi] + dy - 1).toFloat()), Size(2f, max(2, dy + 1).toFloat()))
             }
 
             // ---- carroceria
@@ -679,6 +677,6 @@ fun DrawScope.drawVehWorld(
 
 /** comprimento útil (unidades) do veículo: pra manter distância no trânsito */
 fun vehLen(idx: Int): Float {
-    val m = vmeta(idx.coerceIn(0, V_TOTAL - 1))
+    val m = vmeta(idx.coerceIn(0, V_ALL - 1))
     return (m.front - m.rear + 2).toFloat()
 }
