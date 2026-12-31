@@ -1321,7 +1321,9 @@ private fun CityWorld(g: GameState, me: PlayerProfile, spr: CitySprites, prefs: 
                 val wveh = g.shift?.veh
                 val dcar = if (wveh != null) null else g.garage.firstOrNull { it.id == driveId }
                 if (dcar == null && wveh == null) {
-                    drawChar(look, (px - 6f - cam) * s, (115f - 26f) * s, s, face < 0, if (moving) 1f else 0f,
+                    val job = g.shift
+                    if (job != null && !moving && job.progress > 0f) drawWorker(look, job, px, cam, s, t)
+                    else drawChar(look, (px - 6f - cam) * s, (115f - 26f) * s, s, face < 0, if (moving) 1f else 0f,
                         t * (if (run) 16f else 10f))
                 }
                 // ORDEM DE PROFUNDIDADE: quem tem o chão mais embaixo (y maior) fica na frente.

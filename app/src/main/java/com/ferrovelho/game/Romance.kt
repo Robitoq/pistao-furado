@@ -310,6 +310,7 @@ fun RelationshipDialog(g: GameState, prefs: SharedPreferences, me: PlayerProfile
         } else {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    LoveScene(me.look, rom.partner)
                     Text("${rom.partner} • ${STAGE_NAMES[rom.stage.coerceIn(0, 4)]}", fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     Text("${hearts(rom.love)}  ${rom.love}% de amor", fontSize = 14.sp)
                     Text("Nessa fase há $daysIn dia(s) • ${rom.dates} passeio(s) juntos", fontSize = 12.sp)
