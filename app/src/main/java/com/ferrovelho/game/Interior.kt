@@ -35,6 +35,8 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
 
+// PRAIA_V2 (o workflow usa essa marca pra saber que este é o arquivo novo)
+
 /** Interiores estilo Game Boy: loja de carros, oficina e casa. Tudo ao vivo, com gente andando e comentando. */
 enum class Room { SHOP, WORKSHOP, HOME, STORE, PARK, BEACH, CLUB }
 
@@ -70,6 +72,9 @@ private val GB_MATRIX = ColorMatrix(floatArrayOf(
     0f, 0f, 0f, 0f, 15f,
     0f, 0f, 0f, 1f, 0f,
 ))
+
+/** quanto tempo (em segundos) cada animação fica na tela */
+private fun actDur(room: Room, act: Int) = if (act == 7) 8f else if (room == Room.BEACH) 6.5f else 3.2f
 
 private fun slotX(i: Int) = 3f + (i % 3) * 5f
 private fun slotY(i: Int) = if (i < 3) 6.7f else 10.6f
@@ -274,7 +279,7 @@ fun InteriorDialog(g: GameState, room: Room, onSleep: () -> Unit = {}, storeIdx:
                             val want = min(180, (actT / 7f * 180f).toInt())
                             if (want > actSpent) { g.spendTime(want - actSpent); actSpent = want }
                         }
-                        if (actT > (if (act == 7) 7f else 3.2f)) {
+                        if (actT > actDur(room, act)) {
                             if (act == 1 || act == 2 || act == 4 || act == 6 || act == 7) shared++
                             when (act) {
                                 1 -> { g.thirst = max(0.0, g.thirst - 5.0); g.spendTime(45); g.message = "Mergulho refrescante!" }
@@ -428,7 +433,7 @@ fun InteriorDialog(g: GameState, room: Room, onSleep: () -> Unit = {}, storeIdx:
                     drawIntoCanvas { cv ->
                         val layer = androidx.compose.ui.graphics.Paint().apply { if (gb) colorFilter = ColorFilter.colorMatrix(GB_MATRIX) }
                         cv.saveLayer(Rect(0f, 0f, size.width, size.height), layer)
-                        drawRoom(g, room, u, time, cars.size, store?.sign ?: (if (room == Room.CLUB) showName else ""))
+                        drawRoom(g, room, u, time, cars.size, store?.sign ?: (if (room == Room.CLUB) showName else ""), if (act == 3 && actPhase == 2) 1f else 0f)
                         // coisas ordenadas por profundidade (y)
                         val items = mutableListOf<Pair<Float, () -> Unit>>()
                         val ku = u * 5.2f / 62f
@@ -503,7 +508,7 @@ fun InteriorDialog(g: GameState, room: Room, onSleep: () -> Unit = {}, storeIdx:
                                 })
                             }
                         } else person(me)
-                        if (act == 3 && actPhase == 2) for (k in 0 until 9) {
+                        if (room != Room.BEACH && act == 3 && actPhase == 2) for (k in 0 until 9) {
                             val yy = (4.5f + k * 0.85f) * u; val xx = (((time * 9f + k * 2.3f) % 18f) - 1f) * u
                             drawRect(Color(0xCCFFFFFF), Offset(xx, yy), Size(2.2f * u, 0.07f * u))
                         }
@@ -511,11 +516,14 @@ fun InteriorDialog(g: GameState, room: Room, onSleep: () -> Unit = {}, storeIdx:
                         items.forEach { it.second() }
                         // balões por cima de tudo
                         if (act != 0 && actPhase == 2) tag(when (act) { 1 -> "Que água gelada!"; 2 -> "Ahh, que sol bom..."; 3 -> "Esperando o vento passar..."; 5 -> "Esse som tá demais!"; 6 -> "Que paz... só ouvindo o ambiente."; 7 -> "Olha como o tempo voa..."; else -> "Banho quentinho!" }, me.x * u, (if (room == Room.BEACH && act == 1) 1.6f else me.y - 2.8f) * u, u * 0.46f, Color.White, Color.Black, Color.Black)
-                        npcs.filter { it.friend && it.line.isEmpty() }.forEach { n -> tag("" + n.name, n.x * u, (n.y - 2.6f) * u, u * 0.4f, Color(0xFFFFF9C4), Color.Black, Color.Black) }
-                        npcs.forEach { n ->
-                            if (n.state == 1 && n.line.isNotEmpty()) tag(n.line, n.x * u, (n.y - 2.7f) * u, u * 0.46f, Color.White, Color.Black, Color.Black)
+                        val praiaOcupada = room == Room.BEACH && act != 0 && actPhase == 2
+                        // na praia: no máximo 2 balões de cada vez, e nenhum durante a sua atividade, pra não tampar a cena
+                        val falando = npcs.filter { it.state == 1 && it.line.isNotEmpty() }.let { if (room != Room.BEACH) it else if (praiaOcupada) emptyList() else it.take(2) }
+                        npcs.filter { !praiaOcupada && it.friend && it !in falando }.forEach { n -> tag("" + n.name, n.x * u, (n.y - 2.6f) * u, u * 0.4f, Color(0xFFFFF9C4), Color.Black, Color.Black) }
+                        falando.forEach { n ->
+                            tag(n.line, n.x * u, (n.y - 2.7f) * u, u * 0.46f, Color.White, Color.Black, Color.Black)
                         }
-                        if (room == Room.BEACH || room == Room.PARK) drawRect(Color(0xFF050B24).copy(alpha = 0.5f * nightF(g.minutes)), Offset.Zero, size)
+                        if (room == Room.BEACH || room == Room.PARK) drawRect(Color(0xFF050B24).copy(alpha = 0.5f * nightF(g.minutes) * (if (room == Room.BEACH) 0.4f else 1f)), Offset.Zero, size)
                         cv.restore()
                     }
                 }
@@ -525,7 +533,7 @@ fun InteriorDialog(g: GameState, room: Room, onSleep: () -> Unit = {}, storeIdx:
                     Room.STORE -> "Toque no balcão pra falar com o vendedor • toque nas pessoas pra conversar • saia pelo tapete."
                     Room.PARK -> "Toque na fonte ou no carrinho de pipoca • toque nas pessoas pra conversar e fazer amigos."
                     Room.CLUB -> "Show ao vivo: $showName. Toque nas pessoas pra conversar • dance e peça bebida nos botões."
-                    Room.BEACH -> "Toque no quiosque • toque nas pessoas pra conversar • ou use os botões abaixo."
+                    Room.BEACH -> "Toque na areia pra andar, numa pessoa pra conversar ou no quiosque."
                     else -> "Toque na cama pra dormir • toque numa pessoa pra conversar • saia pelo tapete da porta."
                 }
                 Text(hint, fontSize = 12.sp)
@@ -537,7 +545,7 @@ fun InteriorDialog(g: GameState, room: Room, onSleep: () -> Unit = {}, storeIdx:
                 }
                 if (room == Room.BEACH) {
                     fun go(a: Int, x: Float, y: Float) { if (act == 0) { act = a; actPhase = 1; target = Offset(x, y); pending = -1; pendNpc = null; actSpent = 0 } }
-                    BeachMenu { a, x, y -> go(a, x, y) }
+                    BeachMenu(act, { @Suppress("UNUSED_EXPRESSION") tick; if (actPhase == 2) actT / actDur(room, act) else 0f }) { a, x, y -> go(a, x, y) }
                 }
                 if (room == Room.PARK) {
                     fun goP(a: Int) { if (act == 0) { act = a; actPhase = 1; target = Offset(3f, 7.0f); pending = -1; pendNpc = null; actSpent = 0 } }
@@ -597,7 +605,7 @@ fun InteriorDialog(g: GameState, room: Room, onSleep: () -> Unit = {}, storeIdx:
 
 // ------------------------------------------------------------------ cenário
 
-private fun DrawScope.drawRoom(g: GameState, room: Room, u: Float, t: Float, nCars: Int, sign: String) {
+private fun DrawScope.drawRoom(g: GameState, room: Room, u: Float, t: Float, nCars: Int, sign: String, wind: Float = 0f) {
     fun r(c: Long, x: Float, y: Float, w: Float, h: Float) = drawRect(Color(c), Offset(x * u, y * u), Size(w * u + 1f, h * u + 1f))
     when (room) {
         Room.SHOP -> {
@@ -665,8 +673,7 @@ private fun DrawScope.drawRoom(g: GameState, room: Room, u: Float, t: Float, nCa
             tag("PIPOCA", 13.7f * u, 4.2f * u, u * 0.4f, Color.White, Color.Black, Color.Black)
         }
         Room.BEACH -> {
-            drawBeach(g.minutes, u, t)
-            tag("QUIOSQUE", 13.8f * u, 2.9f * u, u * 0.4f, Color.White, Color.Black, Color.Black)
+            drawBeach(g.minutes, u, t, wind)
         }
         Room.HOME -> {
             val night = g.minutes < 6 * 60 || g.minutes >= 18 * 60
